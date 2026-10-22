@@ -43,6 +43,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      # Native builds (Skia, worklets) exhaust the default runner: free disk, add swap.
+      - name: Free disk space and add swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android/sdk/ndk/2[0-6]* "$AGENT_TOOLSDIRECTORY/CodeQL" || true
+          sudo swapoff -a || true
+          sudo fallocate -l 10G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+          free -h; df -h /
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -76,7 +83,10 @@ jobs:
 
       - name: Build release APK
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        # arm64 only: every current phone, half the native compile time and memory.
+        run: ./gradlew assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: 2
 
       - name: Sign with the project key
         env:
@@ -104,6 +114,7 @@ jobs:
         with:
           name: zwrot-lpg-${{ steps.version.outputs.version }}
           path: ${{ env.APK }}
+          retention-days: 90
 
       - name: Publish release
         env:
