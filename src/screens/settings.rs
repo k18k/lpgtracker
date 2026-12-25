@@ -231,17 +231,11 @@ pub fn settings() -> impl IntoView {
 fn data_and_backup() -> Vec<Node> {
     let store = use_store();
     let failed = move |error: String| store.complain(error);
-    let share = move || {
-        share_export(&store.peek().data, move |result| {
-            if let Err(error) = result {
-                failed(error);
-            }
-        });
-    };
+    let share = move || share_export(&store.peek().data);
     let save = move || {
         save_export(&store.peek().data, move |result| match result {
-            Ok(Some(name)) => store.say(format!("Zapisano {name}")),
-            Ok(None) => {}
+            Ok(true) => store.say("Zapisano plik CSV"),
+            Ok(false) => {}
             Err(error) => failed(error),
         });
     };
@@ -269,7 +263,7 @@ fn data_and_backup() -> Vec<Node> {
                 "Dane leżą tylko w tym telefonie, w zwykłej, nieszyfrowanej bazie. Eksport CSV przenosi całą historię i ustawienia na inny telefon.",
             ))
             .child(action(Kind::Filled, icons::SHARE, "Eksportuj CSV i udostępnij", share))
-            .child(action(Kind::Tonal, shapes::FOLDER, "Zapisz CSV w folderze", save))
+            .child(action(Kind::Tonal, shapes::FOLDER, "Zapisz plik CSV", save))
             .child(action(Kind::Tonal, shapes::DOWNLOAD, "Importuj z pliku CSV", open_import))
             .into_view(),
         hairline().into_view(),

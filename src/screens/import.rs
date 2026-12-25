@@ -5,7 +5,6 @@ use uxide::prelude::*;
 
 use super::{Page, Tabbed};
 use crate::data::files::pick_csv;
-use crate::data::native::Dialogs;
 use crate::domain::csv::{ImportMode, ImportPlan, ParsedCsv, parse_csv, plan_import};
 use crate::domain::format::*;
 use crate::ui::parts::*;
@@ -60,11 +59,7 @@ pub fn import() -> impl IntoView {
             "Obecne {entries} {} i ustawienia zostaną zastąpione zawartością pliku. Zaraz po imporcie możesz to cofnąć.",
             plural(entries, "wpis", "wpisy", "wpisów")
         );
-        Dialogs::confirm("Zastąpić wszystkie dane?", message, "Zastąp").then(move |yes| {
-            if yes {
-                apply(plan);
-            }
-        });
+        ask("Zastąpić wszystkie dane?", message, "Zastąp", move || apply(plan));
     };
 
     page(

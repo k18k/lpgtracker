@@ -3,17 +3,15 @@
 
 use uxide::prelude::*;
 
-use crate::data::db::DB_PATH as PATH;
-use crate::data::files::BACKUP_PATH;
-use crate::data::native::Documents;
+use crate::data::files::{Stored, share_stored};
 use crate::ui::parts::{Kind, action, scroll, stretch};
 use crate::ui::theme::*;
 
 pub fn recovery(error: String) -> impl IntoView {
     let message = signal(String::new());
-    let share = move |path: &'static str| {
+    let share = move |stored: Stored| {
         move || {
-            Documents::share_stored(path).then(move |result| {
+            share_stored(stored, move |result| {
                 message.set(match result {
                     Ok(true) => String::new(),
                     Ok(false) => "Tego pliku jeszcze nie ma na urządzeniu.".into(),
@@ -31,8 +29,8 @@ pub fn recovery(error: String) -> impl IntoView {
                 {Style::Body.say(
                     "Historia tankowań leży w zwykłej, nieszyfrowanej bazie SQLite, a po każdej zmianie aplikacja zapisuje też czytelną kopię CSV. Możesz je teraz wysłać do siebie (mail, dysk), otworzyć w arkuszu albo dać do odczytania asystentowi AI.",
                 )}
-                {action(Kind::Lpg, icons::SHARE, "Udostępnij kopię CSV", share(BACKUP_PATH))}
-                {action(Kind::Tonal, icons::SHARE, "Udostępnij plik bazy SQLite", share(PATH))}
+                {action(Kind::Lpg, icons::SHARE, "Udostępnij kopię CSV", share(Stored::Backup))}
+                {action(Kind::Tonal, icons::SHARE, "Udostępnij plik bazy SQLite", share(Stored::Database))}
                 {Style::Label.text().color(LOSS).text_with(move || message.get())}
                 Row {
                     padding: 12,

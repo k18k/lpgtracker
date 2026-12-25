@@ -1,45 +1,8 @@
 import UIKit
 
-/// Keeps what the views below show, for `Drawings` in src/data/native.rs. A view
-/// receives only a number from Uxide, so it receives the id of its drawing.
-@objc(Drawings)
-final class Drawings: NSObject {
-    struct Request<Content: Decodable>: Decodable {
-        let id: Int
-        let drawing: Content
-    }
-
-    enum Content: Decodable {
-        case drawing(Drawing)
-        case figure(Figure)
-
-        private enum Kind: String, Decodable { case drawing, figure }
-        private enum Keys: String, CodingKey { case kind }
-
-        init(from decoder: Decoder) throws {
-            switch try decoder.container(keyedBy: Keys.self).decode(Kind.self, forKey: .kind) {
-            case .drawing: self = .drawing(try Drawing(from: decoder))
-            case .figure: self = .figure(try Figure(from: decoder))
-            }
-        }
-    }
-
-    static var contents: [Int: Content] = [:]
-
-    @objc func put(_ call: UxideCall) {
-        do {
-            let request = try call.decode(Request<Content>.self)
-            Self.contents[request.id] = request.drawing
-            call.reply()
-        } catch {
-            call.fail("\(error)")
-        }
-    }
-
-    @objc func forget(_ call: UxideCall) {
-        Self.contents[call.int("id")] = nil
-        call.reply()
-    }
+/// Reads what src/ui/drawing.rs sends to the views below.
+private func decode<Content: Decodable>(_ data: String) -> Content? {
+    try? JSONDecoder().decode(Content.self, from: Data(data.utf8))
 }
 
 /// A color for the light and for the dark look.
@@ -128,9 +91,9 @@ final class DrawingView: UIView {
     private var drawing: Drawing?
     private var stop: Int?
 
-    @objc var value: Double = 0 {
+    @objc var data = "" {
         didSet {
-            guard case .drawing(let drawing) = Drawings.contents[Int(value)] else { return }
+            guard let drawing: Drawing = decode(data) else { return }
             self.drawing = drawing
             stop = nil
             accessibilityLabel = drawing.label
@@ -269,9 +232,9 @@ final class FigureView: UIView {
     private static let roll: CFTimeInterval = 0.56
     private static let delay: CFTimeInterval = 0.045
 
-    @objc var value: Double = 0 {
+    @objc var data = "" {
         didSet {
-            guard case .figure(let figure) = Drawings.contents[Int(value)] else { return }
+            guard let figure: Figure = decode(data) else { return }
             let changed = figure.text != self.figure?.text
             if changed { before = digits(at: CACurrentMediaTime()) }
             self.figure = figure

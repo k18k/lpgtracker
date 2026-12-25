@@ -223,6 +223,7 @@ fn choose_start(start: Signal<Start>) -> View {
             .child(
                 View::new().grow(1).gap(2).child(Style::Strong.say(title)).child(Style::Caption.say(sub).color(MUTED)),
             )
+            .selected_with(selected)
             .on_click(move || {
                 haptic();
                 start.set(value);

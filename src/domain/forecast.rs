@@ -72,7 +72,7 @@ fn rate_of(intervals: &[Interval]) -> Option<Rate> {
 
 fn scenario(remaining_gr: i64, gr_per_km: f64) -> Scenario {
     let remaining_km =
-        if remaining_gr <= 0 { Some(0.0) } else { (gr_per_km > 0.0).then(|| remaining_gr as f64 / gr_per_km) };
+        if remaining_gr <= 0 { Some(0.0) } else { (gr_per_km > 0.0).then_some(remaining_gr as f64 / gr_per_km) };
     Scenario { gr_per_km, remaining_km }
 }
 

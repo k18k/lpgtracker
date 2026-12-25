@@ -1,74 +1,21 @@
 package modules
 
 import android.app.Activity
-import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
-import android.provider.MediaStore
 import dev.uxide.Call
-import java.io.File
 import java.io.IOException
+import org.json.JSONObject
 
-/** Files the owner can take out of the app, for `Documents` in src/data/native.rs. */
+/** The app's folders and one the owner chooses, for `Documents` in src/data/native.rs. */
 class Documents {
-    fun store(call: Call) = answer(call) {
-        val file = File(call.activity.filesDir, call.string("path"))
-        file.parentFile?.mkdirs()
-        // First next to the old one, so that a full disk never leaves half a file.
-        val next = File(file.path + ".new")
-        next.writeText(call.string("text"))
-        if (!next.renameTo(file)) throw IOException("Nie można zapisać ${file.name}")
-    }
-
-    fun shareStored(call: Call) {
-        val file = File(call.activity.filesDir, call.string("path"))
-        if (!file.exists()) return call.reply(false)
-        val type = if (file.extension == "csv") "text/csv" else "application/vnd.sqlite3"
-        share(call, file.name, type, file.readBytes()) { call.reply(true) }
-    }
-
-    fun shareText(call: Call) =
-        share(call, call.string("name"), "text/csv", call.string("text").toByteArray()) { call.reply() }
-
-    /**
-     * Other apps can only read a file they get an address for. An app made with Uxide
-     * cannot have a `FileProvider`, so the file goes to the phone's Downloads, or on
-     * Android 8 and 9 to where the owner chooses.
-     */
-    private fun share(call: Call, name: String, type: String, content: ByteArray, done: () -> Unit) {
-        val resolver = call.activity.contentResolver
-        fun write(uri: Uri) = resolver.openOutputStream(uri, "wt")!!.use { it.write(content) }
-        try {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                val create = Intent(Intent.ACTION_CREATE_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE, name)
-                return call.open(create) { _, data ->
-                    try {
-                        data?.data?.let(::write)
-                        done()
-                    } catch (error: Exception) {
-                        call.fail(error.message ?: error.toString())
-                    }
-                }
-            }
-            val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-                put(MediaStore.MediaColumns.MIME_TYPE, type)
-            }
-            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: throw IOException("Nie można zapisać pliku w Pobranych")
-            write(uri)
-            val send = Intent(Intent.ACTION_SEND)
-                .setType(type).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            call.activity.startActivity(Intent.createChooser(send, name))
-            done()
-        } catch (error: Exception) {
-            call.fail(error.message ?: error.toString())
-        }
-    }
+    fun places(call: Call) = call.reply(
+        JSONObject()
+            .put("documents", call.activity.filesDir.path)
+            .put("databases", call.activity.getDatabasePath("any").parent),
+    )
 
     // --- A folder outside the app ---
 

@@ -1,48 +1,17 @@
 import UIKit
 import UniformTypeIdentifiers
 
-/// Files the owner can take out of the app, for `Documents` in src/data/native.rs.
+/// The app's folders and one the owner chooses, for `Documents` in src/data/native.rs.
 @objc(Documents)
 final class Documents: NSObject, UIDocumentPickerDelegate {
-    static let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-
     /// The open question for a folder.
     private var picking: UxideCall?
 
-    @objc func store(_ call: UxideCall) {
-        answer(call) {
-            let file = Self.folder.appendingPathComponent(call.string("path"))
-            try FileManager.default.createDirectory(
-                at: file.deletingLastPathComponent(), withIntermediateDirectories: true
-            )
-            try Data(call.string("text").utf8).write(to: file, options: .atomic)
+    @objc func places(_ call: UxideCall) {
+        func path(_ folder: FileManager.SearchPathDirectory) -> String {
+            FileManager.default.urls(for: folder, in: .userDomainMask)[0].path
         }
-    }
-
-    @objc func shareStored(_ call: UxideCall) {
-        let file = Self.folder.appendingPathComponent(call.string("path"))
-        guard FileManager.default.fileExists(atPath: file.path) else { return call.reply(false) }
-        share(file, call)
-        call.reply(true)
-    }
-
-    @objc func shareText(_ call: UxideCall) {
-        answer(call) {
-            let file = FileManager.default.temporaryDirectory.appendingPathComponent(call.string("name"))
-            try Data(call.string("text").utf8).write(to: file, options: .atomic)
-            self.share(file, call)
-        }
-    }
-
-    private func share(_ file: URL, _ call: UxideCall) {
-        guard let controller = call.controller else { return }
-        let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
-        // An iPad shows it as a bubble that needs a place to point at.
-        sheet.popoverPresentationController?.sourceView = controller.view
-        sheet.popoverPresentationController?.sourceRect = CGRect(
-            x: controller.view.bounds.midX, y: controller.view.bounds.midY, width: 1, height: 1
-        )
-        controller.present(sheet, animated: true)
+        call.reply(["documents": path(.documentDirectory), "databases": path(.applicationSupportDirectory)])
     }
 
     // MARK: A folder outside the app

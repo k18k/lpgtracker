@@ -6,7 +6,6 @@ use uxide::Node;
 use uxide::prelude::*;
 
 use super::{Entry, Page, Tabbed};
-use crate::data::native::Dialogs;
 use crate::domain::format::*;
 use crate::domain::ledger::{FillRole, Interval, build_ledger, compare_interval};
 use crate::domain::money::{cost_from_price, parse_decimal, price_from_cost, volume_from_cost};
@@ -66,7 +65,7 @@ fn save_bar(kind: Kind, editing: bool, remark: impl Fn() -> String + 'static, sa
             .gap(12)
             .align(Align::Center)
             .child(Style::Caption.text().color(MUTED).text_with(remark).grow(1))
-            .child(compact(action(kind, icons::CHECK, label, save))),
+            .child(action(kind, icons::CHECK, label, save)),
     )
 }
 
@@ -238,10 +237,8 @@ fn lpg_form(existing: Option<LpgFill>) -> Vec<Node> {
     let remove = move || {
         let Some(id) = removed.clone() else { return };
         let message = format!("Wyniki zostaną przeliczone. {UNDO_HINT}");
-        Dialogs::confirm("Usunąć tankowanie?", message, "Usuń").then(move |yes| {
-            if yes {
-                store.delete_fill(&id, move || tabs.show(Page::History));
-            }
+        ask("Usunąć tankowanie?", message, "Usuń", move || {
+            store.delete_fill(&id, move || tabs.show(Page::History));
         });
     };
     let distance_label = move || {
@@ -413,10 +410,8 @@ fn petrol_form(existing: Option<PetrolPurchase>) -> Vec<Node> {
     let remove = move || {
         let Some(id) = id.clone() else { return };
         let message = format!("Oszczędności zostaną przeliczone. {UNDO_HINT}");
-        Dialogs::confirm("Usunąć zakup benzyny?", message, "Usuń").then(move |yes| {
-            if yes {
-                store.delete_petrol(&id, move || tabs.show(Page::History));
-            }
+        ask("Usunąć zakup benzyny?", message, "Usuń", move || {
+            store.delete_petrol(&id, move || tabs.show(Page::History));
         });
     };
     let summary = move || match cost_gr.get().filter(|gr| *gr > 0) {

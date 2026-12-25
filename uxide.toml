@@ -7,6 +7,7 @@ build = 1
 icon = "assets/images/icon.png"
 platforms = ["ios", "android"]
 scheme = "lpgtracker"
+orientation = "portrait"
 
 [[font]]
 family = "Barlow"
@@ -33,9 +34,11 @@ family = "Barlow Condensed"
 weight = 700
 file = "assets/fonts/BarlowCondensed-Bold.ttf"
 
-[ios.build_settings]
-INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait"
+[android]
+# The app works offline, and without this permission everybody can see that.
+internet = false
 
 [ios.info]
 # Dates and system buttons follow the language of the app.
 CFBundleDevelopmentRegion = "pl"
+CFBundleLocalizations = ["pl"]

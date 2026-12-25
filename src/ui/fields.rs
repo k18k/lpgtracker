@@ -4,8 +4,8 @@ use uxide::prelude::*;
 
 use super::parts::icon;
 use super::theme::*;
-use crate::data::native::Dialogs;
 use crate::domain::format::{fmt_date, fmt_time};
+use crate::domain::time::{from_local, local};
 use crate::domain::validate::{Field, Issue};
 
 /// A field for a number, typed as text with a comma or a dot.
@@ -66,12 +66,13 @@ impl NumberField {
         ux! {
             View {
                 gap: 4,
-                {Style::Label.say(self.label).color(MUTED)}
+                {Style::Label.say(self.label.as_str()).color(MUTED)}
                 Row {
                     gap: 8,
                     align: Align::Center,
                     TextInput {
                         grow: 1,
+                        label: self.label,
                         value: self.value,
                         placeholder: self.example,
                         keyboard: keyboard,
@@ -98,7 +99,7 @@ pub fn text_field(label: &str, value: Signal<String>, example: &str, multiline: 
         View {
             gap: 4,
             {Style::Label.say(label).color(MUTED)}
-            TextInput { value: value, placeholder: example, multiline: multiline }
+            TextInput { value: value, placeholder: example, multiline: multiline, label: label }
         }
     }
 }
@@ -118,11 +119,19 @@ pub fn moment(label: &str, at: Signal<i64>, date_only: bool) -> View {
             .child(Style::Strong.text().text_with(move || show(at.get())).grow(1))
             .on_click(move || {
                 haptic();
-                Dialogs::pick_moment(at.get_untracked(), time).then(move |picked| {
-                    if let Some(picked) = picked {
-                        at.set(picked);
-                    }
-                });
+                let d = local(at.get_untracked());
+                if time {
+                    let start = Time { hour: d.hour as u32, minute: d.minute as u32 };
+                    pick_time(start, move |picked| {
+                        at.set(from_local(d.year, d.month, d.day, picked.hour.into(), picked.minute.into()));
+                    });
+                } else {
+                    let start = Date { year: d.year as i32, month: d.month as u32 + 1, day: d.day as u32 };
+                    pick_date(start, move |picked| {
+                        let month = i64::from(picked.month) - 1;
+                        at.set(from_local(picked.year.into(), month, picked.day.into(), d.hour, d.minute));
+                    });
+                }
             })
     };
     let mut parts = Row::new().gap(8).child(part(icons::CALENDAR, false, fmt_date));
@@ -137,7 +146,7 @@ pub fn toggle(label: &str, sub: &str, value: Signal<bool>) -> Row {
     if !sub.is_empty() {
         about = about.child(Style::Caption.say(sub).color(MUTED));
     }
-    Row::new().gap(12).align(Align::Center).child(about).child(Switch::new().value(value))
+    Row::new().gap(12).align(Align::Center).child(about).child(Switch::new().value(value).label(label))
 }
 
 /// Two fields next to each other.

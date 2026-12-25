@@ -1,16 +1,12 @@
 //! Pictures described in Rust and drawn by the native views `DrawingView` and
 //! `FigureView` (ios/Drawings.swift, android/pl/zwrotlpg/app).
 
-use std::cell::Cell;
-use std::rc::Rc;
-
 use serde::Serialize;
 use serde_json::{Value, json};
+use uxide::Native;
 use uxide::prelude::*;
-use uxide::{Native, on_cleanup};
 
 use super::theme::{ON_PYLON_MUTED, SEAM, Style, shades};
-use crate::data::native::Drawings;
 use crate::domain::format::fmt_scaled;
 
 /// A place across the picture: a share of its width and points added to it, since
@@ -105,21 +101,12 @@ pub fn picture(label: String, marks: Vec<Mark>, stops: Vec<Stop>) -> Value {
         "title": shades(ON_PYLON_MUTED),
         "value": shades(super::theme::ON_PYLON),
     });
-    json!({ "kind": "drawing", "label": label, "marks": marks, "stops": stops, "card": card })
-}
-
-thread_local! {
-    static LAST_ID: Cell<u32> = const { Cell::new(0) };
+    json!({ "label": label, "marks": marks, "stops": stops, "card": card })
 }
 
 /// Shows what `content` returns, and again when the signals it reads change.
 fn native(name: &str, height: f64, content: impl Fn() -> Value + 'static) -> Native {
-    let id = signal(0.0);
-    let current = Rc::new(Cell::new(0));
-    let shown = current.clone();
-    effect(move || {
-        let next = LAST_ID.get() + 1;
-        LAST_ID.set(next);
+    let data = move || {
         let mut drawing = content();
         // iOS follows the app's appearance by itself; Android has to be told.
         drawing["mode"] = match theme_mode() {
@@ -127,15 +114,9 @@ fn native(name: &str, height: f64, content: impl Fn() -> Value + 'static) -> Nat
             Mode::Light => json!("light"),
             Mode::Dark => json!("dark"),
         };
-        Drawings::put(next, drawing).run();
-        id.set(f64::from(next));
-        let before = shown.replace(next);
-        if before > 0 {
-            Drawings::forget(before).run();
-        }
-    });
-    on_cleanup(move || Drawings::forget(current.get()).run());
-    Native::new(name).swift(name).kotlin(format!("pl.zwrotlpg.app.{name}")).value(id).height(height)
+        drawing
+    };
+    Native::new(name).swift(name).kotlin(format!("pl.zwrotlpg.app.{name}")).data_with(data).height(height)
 }
 
 pub fn drawing(height: f64, content: impl Fn() -> Value + 'static) -> Native {
@@ -156,7 +137,6 @@ pub fn figure(size: f64, content: impl Fn() -> Figure + 'static) -> Native {
     native("FigureView", (size * 1.1).round(), move || {
         let figure = content();
         json!({
-            "kind": "figure",
             "label": figure.label,
             "text": figure.text,
             "unit": figure.unit,

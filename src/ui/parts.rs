@@ -1,5 +1,4 @@
-//! Building blocks of the screens. They are plain functions: Uxide lays out the
-//! children of a row properly only when they are its direct children.
+//! Building blocks of the screens.
 
 use uxide::Node;
 use uxide::prelude::*;
@@ -67,10 +66,9 @@ pub enum Kind {
     Plain,
 }
 
-/// Makes a row that stands in another row as wide as its content. On iOS, rows with
-/// another `justify` hold invisible spacers, which would take the free space.
-pub fn compact(row: Row) -> Row {
-    row.justify(Justify::SpaceBetween)
+/// Asks before something is lost. `action` names the button that does it.
+pub fn ask(title: &str, message: String, action: &str, confirmed: impl FnOnce() + 'static) {
+    Dialog::new(title).message(message).action(action).cancel("Anuluj").destructive().ask(confirmed);
 }
 
 /// A designed button; `path` is its icon, or empty.
@@ -104,6 +102,7 @@ pub fn chip(label: &str, selected: impl Fn() -> bool + Copy + 'static, on_click:
         .border(1)
         .border_color_with(move || if selected() { Color::Text } else { HAIRLINE })
         .background_with(move || if selected() { Color::Text } else { Color::Background })
+        .selected_with(selected)
         .child(Style::Label.say(label).color_with(move || if selected() { Color::Background } else { Color::Text }))
         .on_click(move || {
             haptic();
@@ -159,6 +158,7 @@ pub fn segmented<T: Copy + PartialEq + 'static>(
             .gap(if badge.is_some() { 8 } else { 0 })
             .align(Align::Center)
             .justify(Justify::Center)
+            .selected_with(move || selected() == value)
             .background_with(move || if selected() == value { SURFACE_ALT } else { Color::Background })
             .on_click(move || {
                 if selected() != value {
@@ -302,7 +302,7 @@ pub fn page(content: impl IntoView, with_action: bool) -> Layers {
     let refuel = with_action.then(|| {
         let button =
             action(Kind::Lpg, icons::PLUS, "Tankuj", || crate::screens::open_entry(crate::screens::Entry::New));
-        Row::new().child(stretch()).child(compact(button)).into_view()
+        Row::new().child(stretch()).child(button).into_view()
     });
     ux! {
         Layers {
@@ -355,7 +355,7 @@ pub fn top_bar(back: &str, title: impl Into<String>, right: &str, on_right: impl
         .gap(8)
         .align(Align::Center)
         .child(
-            compact(Row::new())
+            Row::new()
                 .padding(8)
                 .gap(4)
                 .align(Align::Center)

@@ -1,18 +1,18 @@
 //! The database: plain, unencrypted SQLite on purpose, so that the file stays
 //! readable by any SQLite tool if the app ever breaks.
 //!
-//! It is the very file the first version of the app (made with Expo) wrote, with
-//! the same tables, so an update keeps the owner's history. Money and volumes are
-//! integers, see `domain/types.rs`.
+//! It has the tables of the first version of the app (made with Expo), whose file is
+//! taken over at the first start, so an update keeps the owner's history. Money and
+//! volumes are integers, see `domain/types.rs`.
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
+use uxide::Rows;
+use uxide::prelude::*;
 
-use super::native::{Database, Step, Table};
+use super::files;
 use crate::domain::types::{Dataset, LpgFill, PetrolPurchase, Settings};
 
-/// Relative to the app's documents, for sharing the raw file.
-pub const DB_PATH: &str = "SQLite/lpgtracker.db";
-const DB_FILE: &str = "lpgtracker.db";
+pub const DB_FILE: &str = "lpgtracker.db";
 const SCHEMA_VERSION: i64 = 1;
 
 const SCHEMA: [&str; 6] = [
@@ -56,55 +56,47 @@ const READ_FILLS: &str = "SELECT id, at, trip_m, volume_ml, cost_gr, price_milli
 const READ_PETROL: &str = "SELECT id, at, cost_gr, volume_ml, price_milli, note, created_at, updated_at
     FROM petrol_purchases ORDER BY at, created_at";
 
-fn step(sql: &'static str, args: Vec<Value>) -> Step {
-    Step { sql, args }
-}
-
-pub fn put_fill(f: &LpgFill) -> Step {
-    step(
+pub fn put_fill(f: &LpgFill) -> Sql {
+    Sql::new(
         "INSERT OR REPLACE INTO lpg_fills (id, at, trip_m, volume_ml, cost_gr, price_milli, petrol_price_milli, full,
             restart, odometer_km, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        vec![
-            json!(f.id),
-            json!(f.at),
-            json!(f.trip_m),
-            json!(f.volume_ml),
-            json!(f.cost_gr),
-            json!(f.price_milli),
-            json!(f.petrol_price_milli),
-            json!(i64::from(f.full)),
-            json!(i64::from(f.restart)),
-            json!(f.odometer_km),
-            json!(f.note),
-            json!(f.created_at),
-            json!(f.updated_at),
-        ],
     )
+    .bind(f.id.as_str())
+    .bind(f.at)
+    .bind(f.trip_m)
+    .bind(f.volume_ml)
+    .bind(f.cost_gr)
+    .bind(f.price_milli)
+    .bind(f.petrol_price_milli)
+    .bind(f.full)
+    .bind(f.restart)
+    .bind(f.odometer_km)
+    .bind(f.note.as_str())
+    .bind(f.created_at)
+    .bind(f.updated_at)
 }
 
-pub fn put_petrol(p: &PetrolPurchase) -> Step {
-    step(
+pub fn put_petrol(p: &PetrolPurchase) -> Sql {
+    Sql::new(
         "INSERT OR REPLACE INTO petrol_purchases (id, at, cost_gr, volume_ml, price_milli, note, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        vec![
-            json!(p.id),
-            json!(p.at),
-            json!(p.cost_gr),
-            json!(p.volume_ml),
-            json!(p.price_milli),
-            json!(p.note),
-            json!(p.created_at),
-            json!(p.updated_at),
-        ],
     )
+    .bind(p.id.as_str())
+    .bind(p.at)
+    .bind(p.cost_gr)
+    .bind(p.volume_ml)
+    .bind(p.price_milli)
+    .bind(p.note.as_str())
+    .bind(p.created_at)
+    .bind(p.updated_at)
 }
 
-pub fn delete_fill(id: &str) -> Step {
-    step("DELETE FROM lpg_fills WHERE id = ?", vec![json!(id)])
+pub fn delete_fill(id: &str) -> Sql {
+    Sql::new("DELETE FROM lpg_fills WHERE id = ?").bind(id)
 }
 
-pub fn delete_petrol(id: &str) -> Step {
-    step("DELETE FROM petrol_purchases WHERE id = ?", vec![json!(id)])
+pub fn delete_petrol(id: &str) -> Sql {
+    Sql::new("DELETE FROM petrol_purchases WHERE id = ?").bind(id)
 }
 
 /// The settings as named JSON values, the way the table keeps them.
@@ -115,23 +107,19 @@ fn settings_map(settings: &Settings) -> Map<String, Value> {
     }
 }
 
-pub fn put_settings(settings: &Settings) -> Vec<Step> {
+pub fn put_settings(settings: &Settings) -> Vec<Sql> {
     settings_map(settings)
         .into_iter()
         .map(|(key, value)| {
-            step(
-                "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
-                vec![json!(key), json!(value.to_string())],
-            )
+            Sql::new("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").bind(key).bind(value.to_string())
         })
         .collect()
 }
 
 /// Replaces everything there is, for an import.
-pub fn replace_all(data: &Dataset) -> Vec<Step> {
-    let mut steps = ["DELETE FROM lpg_fills", "DELETE FROM petrol_purchases", "DELETE FROM settings"]
-        .map(|sql| step(sql, vec![]))
-        .to_vec();
+pub fn replace_all(data: &Dataset) -> Vec<Sql> {
+    let mut steps =
+        ["DELETE FROM lpg_fills", "DELETE FROM petrol_purchases", "DELETE FROM settings"].map(Sql::new).to_vec();
     steps.extend(data.fills.iter().map(put_fill));
     steps.extend(data.petrol.iter().map(put_petrol));
     steps.extend(put_settings(&data.settings));
@@ -139,14 +127,31 @@ pub fn replace_all(data: &Dataset) -> Vec<Step> {
 }
 
 /// Runs the steps in one transaction; `done` learns whether they were saved.
-pub fn write(steps: Vec<Step>, done: impl FnOnce(Result<(), String>) + 'static) {
+pub fn write(steps: Vec<Sql>, done: impl FnOnce(Result<(), String>) + 'static) {
     Database::run(DB_FILE, steps).then(move |result| done(result.map(|_| ())));
 }
 
 /// Creates the tables if they are not there yet, and reads everything.
 pub fn load(done: impl FnOnce(Result<Dataset, String>) + 'static) {
-    Database::run(DB_FILE, vec![step("PRAGMA user_version", vec![])]).then(move |result| {
-        let version = result.map(|tables| cell(&tables, 0).as_i64().unwrap_or(0));
+    files::prepare_database(move |prepared| match prepared {
+        Ok(has_backup) => read_all(move |result| {
+            done(result.and_then(|data| {
+                // A backup is written after every change. Android deletes a database it finds
+                // damaged and goes on with an empty one, which must not pass for a new phone.
+                if has_backup && !data.settings.onboarded {
+                    return Err("Baza jest pusta, choć aplikacja zapisywała już dane. Kopia CSV je zawiera.".into());
+                }
+                Ok(data)
+            }));
+        }),
+        Err(error) => done(Err(error)),
+    });
+}
+
+fn read_all(done: impl FnOnce(Result<Dataset, String>) + 'static) {
+    Database::run(DB_FILE, vec![Sql::new("PRAGMA user_version")]).then(move |result| {
+        let version =
+            result.map(|tables| tables.first().and_then(|rows| rows.0.first()?.first()?.as_i64()).unwrap_or(0));
         match version {
             Err(error) => return done(Err(error)),
             Ok(version) if version > SCHEMA_VERSION => {
@@ -154,25 +159,21 @@ pub fn load(done: impl FnOnce(Result<Dataset, String>) + 'static) {
             }
             Ok(_) => {}
         }
-        let mut steps = SCHEMA.map(|sql| step(sql, vec![])).to_vec();
-        steps.extend([READ_SETTINGS, READ_FILLS, READ_PETROL].map(|sql| step(sql, vec![])));
+        let mut steps = SCHEMA.map(Sql::new).to_vec();
+        steps.extend([READ_SETTINGS, READ_FILLS, READ_PETROL].map(Sql::new));
         Database::run(DB_FILE, steps).then(move |result| done(result.and_then(|tables| read(&tables))));
     });
 }
 
-/// The first value of a table.
-fn cell(tables: &[Table], table: usize) -> &Value {
-    tables.get(table).and_then(|rows| rows.first()).and_then(|row| row.first()).unwrap_or(&Value::Null)
-}
-
-fn read(tables: &[Table]) -> Result<Dataset, String> {
+fn read(tables: &[Rows]) -> Result<Dataset, String> {
     let [.., settings, fills, petrol] = tables else {
         return Err("Baza nie odpowiedziała na wszystkie pytania.".into());
     };
     Ok(Dataset {
         settings: read_settings(settings),
-        fills: fills.iter().map(|row| read_fill(row)).collect::<Option<_>>().ok_or("Uszkodzony wpis LPG w bazie.")?,
+        fills: fills.0.iter().map(|row| read_fill(row)).collect::<Option<_>>().ok_or("Uszkodzony wpis LPG w bazie.")?,
         petrol: petrol
+            .0
             .iter()
             .map(|row| read_petrol(row))
             .collect::<Option<_>>()
@@ -181,9 +182,9 @@ fn read(tables: &[Table]) -> Result<Dataset, String> {
 }
 
 /// A damaged value falls back to the default instead of blocking the start.
-fn read_settings(rows: &Table) -> Settings {
+fn read_settings(rows: &Rows) -> Settings {
     let mut settings = Settings::default();
-    for row in rows {
+    for row in &rows.0 {
         let [Value::String(key), Value::String(text)] = row.as_slice() else { continue };
         let Ok(value) = serde_json::from_str::<Value>(text) else { continue };
         let mut map = settings_map(&settings);

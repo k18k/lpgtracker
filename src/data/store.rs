@@ -7,7 +7,7 @@ use uxide::prelude::*;
 
 use super::db;
 use super::files::back_up;
-use super::native::Step;
+
 use crate::domain::csv::ImportPlan;
 use crate::domain::forecast::{Basis, Forecast, build_forecast};
 use crate::domain::ledger::{Ledger, Totals, build_ledger, compute_totals};
@@ -153,7 +153,7 @@ impl Store {
     // --- Changes --------------------------------------------------------
 
     /// Saves `steps`, and once that worked shows `next` and runs `done`.
-    fn commit(&self, steps: Vec<Step>, next: Dataset, done: impl FnOnce() + 'static) {
+    fn commit(&self, steps: Vec<Sql>, next: Dataset, done: impl FnOnce() + 'static) {
         let store = *self;
         db::write(steps, move |result| match result {
             Ok(()) => {

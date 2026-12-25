@@ -8,10 +8,10 @@ Napisana w Ruście z [Uxide](https://github.com/k18k/uxide), z natywnymi widokam
 ## Uruchomienie
 
 Potrzebny jest [Rust](https://rustup.rs), a do tego Xcode (iOS) albo Android Studio z NDK i Java 17 (Android).
-Uxide nie ma jeszcze w crates.io, więc jego narzędzie instaluje się z GitHuba, w tej samej wersji co w [Cargo.toml](Cargo.toml):
+Narzędzie `uxide` powinno mieć tę samą wersję co biblioteka w [Cargo.toml](Cargo.toml):
 
 ```bash
-cargo install --git https://github.com/k18k/uxide --rev b28984c25be81a31b9740ef93b8b5e64201055b8 uxide-cli
+cargo install --locked uxide-cli --version 0.1.1
 rustup target add aarch64-apple-ios-sim aarch64-apple-ios
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 ```
@@ -20,7 +20,7 @@ rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-and
 |---|---|
 | `cargo test` | Testy obliczeń i całych ekranów, bez telefonu |
 | `uxide run ios` | Uruchamia w symulatorze (`--device <nazwa>` wybiera który) |
-| `uxide run android` | Uruchamia na podłączonym telefonie albo w emulatorze |
+| `uxide run android` | Uruchamia w emulatorze albo na telefonie (`--device <numer z adb devices>` wybiera gdzie) |
 | `uxide build android` | Buduje niepodpisany plik APK |
 
 ## Gdzie co jest
@@ -30,7 +30,7 @@ rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-and
 | [src/domain](src/domain) | Obliczenia: pomiary od pełna do pełna, prognoza, statystyki, CSV |
 | [src/data](src/data) | Baza, kopie zapasowe i stan wspólny dla ekranów |
 | [src/ui](src/ui), [src/screens](src/screens) | Wygląd i ekrany |
-| [ios](ios), [android](android) | To, czego Uxide jeszcze nie ma: SQLite, okna systemowe, pliki, wykresy |
+| [ios](ios), [android](android) | To, czego Uxide jeszcze nie ma: wykresy i folder kopii zapasowej |
 | [uxide.toml](uxide.toml) | Nazwa, identyfikator, ikona, fonty |
 | [docs/CSV_FORMAT.md](docs/CSV_FORMAT.md) | Format eksportu i kopii zapasowej |
 

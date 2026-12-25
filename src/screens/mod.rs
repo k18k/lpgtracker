@@ -16,7 +16,6 @@ mod tests;
 
 use uxide::prelude::*;
 
-use crate::data::native::NumberFields;
 use crate::data::store::{Phase, Store};
 use crate::domain::types::ThemeChoice;
 use crate::ui::parts::shapes;
@@ -44,9 +43,7 @@ pub struct Tabbed(Signal<usize>);
 impl Tabbed {
     /// Closes the opened screens and shows `page`.
     pub fn show(self, page: Page) {
-        // Uxide closes screens for the address that is under them, which is the
-        // selected tab's; the other tab comes after that.
-        go(PAGES[self.0.get_untracked()]);
+        pop_to_root();
         self.0.set(PAGES.iter().position(|own| *own == page).unwrap_or(0));
     }
 }
@@ -90,15 +87,7 @@ enum Shown {
 
 #[component]
 pub fn App() -> impl IntoView {
-    NumberFields::take_commas().or(|| ()).run();
     theme::apply();
-    // On iOS, borders keep the shade of the appearance they were made in. The device can
-    // change it while the app is away, so the colors are set again on coming back.
-    effect(|| {
-        if app_active() {
-            theme::apply();
-        }
-    });
     let store = Store::open();
     provide_context(store);
     let tab = signal(0_usize);

@@ -7,18 +7,17 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.View
-import modules.Drawings
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** What the two views have in common: the drawing by its id, sizes, colors and fonts. */
+/** What the two views have in common: the drawing from src/ui/drawing.rs, sizes, colors and fonts. */
 abstract class Drawn(context: Context) : View(context) {
     protected var content: JSONObject? = null
     protected val density: Float get() = resources.displayMetrics.density
     protected val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    fun setValue(value: Double) {
-        val next = Drawings.contents[value.toInt()] ?: return
+    fun setData(json: String) {
+        val next = JSONObject(json)
         val before = content
         content = next
         contentDescription = next.getString("label")

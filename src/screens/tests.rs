@@ -1,6 +1,9 @@
 //! The whole app without a phone: SQLite is real, the other native parts are played.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::{env, fs, process};
 
 use rusqlite::types::Value as Sql;
 use rusqlite::{Connection, params_from_iter};
@@ -9,36 +12,75 @@ use uxide::headless::Headless;
 
 use super::App;
 use crate::domain::csv::export_csv;
+use crate::domain::format::{fmt_date, fmt_time};
 use crate::domain::time::{DAY, now};
 use crate::domain::types::{Dataset, LpgFill, PetrolPurchase, Settings};
 
+/// The app's folders on disk, deleted at the end.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Folder {
+        static LAST: AtomicU32 = AtomicU32::new(0);
+        let number = LAST.fetch_add(1, Ordering::Relaxed);
+        Folder(env::temp_dir().join(format!("zwrot-lpg-test-{}-{number}", process::id())))
+    }
+
+    fn write(&self, path: &str, content: &str) {
+        let path = self.0.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, content).unwrap();
+    }
+
+    fn read(&self, path: &str) -> Option<String> {
+        fs::read_to_string(self.0.join(path)).ok()
+    }
+
+    fn places(&self) -> Value {
+        let path = |name: &str| self.0.join(name).to_str().unwrap().to_string();
+        json!({ "documents": path("documents"), "databases": path("databases") })
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(Path::new(&self.0));
+    }
+}
+
+const BACKUP: &str = "documents/backup/lpgtracker-kopia.csv";
+
 struct Phone {
     app: Headless,
+    folder: Folder,
     database: Connection,
     answered: Cell<usize>,
-    /// Every file the app has written: its name and its text.
-    files: RefCell<Vec<(String, String)>>,
-    /// What the owner does with the next question and in the next picker.
-    confirms: Cell<bool>,
+    /// Every file written to the owner's folder: its name.
+    copied: Cell<Option<String>>,
     broken: Cell<bool>,
 }
 
 impl Phone {
     fn start() -> Phone {
-        Phone::with_database(Connection::open_in_memory().unwrap())
+        Phone::with(Connection::open_in_memory().unwrap(), Folder::new())
     }
 
-    fn with_database(database: Connection) -> Phone {
-        let phone = Phone {
-            app: Headless::mount(App),
-            database,
-            answered: Cell::new(0),
-            files: RefCell::default(),
-            confirms: Cell::new(true),
-            broken: Cell::new(false),
-        };
+    fn with(database: Connection, folder: Folder) -> Phone {
+        let phone = Phone::unanswered(database, folder);
         phone.serve();
         phone
+    }
+
+    /// An app that waits for its first answers.
+    fn unanswered(database: Connection, folder: Folder) -> Phone {
+        Phone {
+            app: Headless::mount(App),
+            folder,
+            database,
+            answered: Cell::new(0),
+            copied: Cell::default(),
+            broken: Cell::new(false),
+        }
     }
 
     /// Answers the native calls until there are no new ones.
@@ -54,20 +96,16 @@ impl Phone {
                     continue;
                 }
                 "Database.run" => run(&self.database, &arguments["steps"]),
-                "Documents.store" => {
-                    self.files.borrow_mut().push((text("path"), text("text")));
-                    Value::Null
-                }
-                "Documents.writeToFolder" | "Documents.shareText" => {
-                    self.files.borrow_mut().push((text("name"), text("text")));
+                "Documents.places" => self.folder.places(),
+                "Documents.writeToFolder" => {
+                    self.copied.set(Some(text("name")));
                     Value::Null
                 }
                 "Documents.pickFolder" => json!("bookmark:Kopie:abc"),
                 "Documents.folderName" => json!("Kopie"),
-                "Documents.shareStored" => json!(true),
-                "Dialogs.confirm" => json!(self.confirms.get()),
-                "Dialogs.pickMoment" => json!(arguments["at"].as_i64().unwrap() - DAY),
-                "NumberFields.takeCommas" | "Drawings.put" | "Drawings.forget" => Value::Null,
+                "Exports.share" => Value::Null,
+                "Dates.pickDate" => json!("2026-03-05"),
+                "Dates.pickTime" => json!("17:45"),
                 other => panic!("no answer for {other}"),
             };
             assert!(self.app.reply_native(name, answer), "{name}");
@@ -79,6 +117,22 @@ impl Phone {
         assert!(self.app.tap(text), "nothing to tap at {text:?} in {:#?}", self.app.texts());
         self.serve();
         self.healthy();
+    }
+
+    /// Presses a button of the open dialog.
+    #[track_caller]
+    fn answer(&self, yes: bool) {
+        assert!(self.app.answer_dialog(yes));
+        self.serve();
+    }
+
+    /// The last file handed to another app: its name and its text.
+    fn shared(&self) -> (String, String) {
+        let calls = self.app.native_calls();
+        let call = calls.iter().rev().find_map(|call| call.strip_prefix("Exports.share(")).unwrap();
+        let file: Value = serde_json::from_str(call.strip_suffix(')').unwrap()).unwrap();
+        let text = String::from_utf8(base64(file["data"].as_str().unwrap())).unwrap();
+        (file["name"].as_str().unwrap().into(), text)
     }
 
     #[track_caller]
@@ -119,7 +173,7 @@ impl Phone {
 
 fn run(database: &Connection, steps: &Value) -> Value {
     let table = |step: &Value| {
-        let arguments = step["args"].as_array().unwrap().iter().map(|value| match value {
+        let arguments = step["values"].as_array().unwrap().iter().map(|value| match value {
             Value::Null => Sql::Null,
             Value::Number(number) => Sql::Integer(number.as_i64().unwrap()),
             Value::String(text) => Sql::Text(text.clone()),
@@ -142,6 +196,18 @@ fn run(database: &Connection, steps: &Value) -> Value {
         json!(table)
     };
     Value::Array(steps.as_array().unwrap().iter().map(table).collect())
+}
+
+fn base64(text: &str) -> Vec<u8> {
+    const LETTERS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let letters: Vec<u32> =
+        text.bytes().filter_map(|byte| LETTERS.iter().position(|own| *own == byte)).map(|place| place as u32).collect();
+    let mut bytes = Vec::new();
+    for four in letters.chunks(4) {
+        let bits = four.iter().fold(0, |bits, letter| bits << 6 | letter) << (6 * (4 - four.len()));
+        bytes.extend_from_slice(&bits.to_be_bytes()[1..four.len()]);
+    }
+    bytes
 }
 
 fn fill(id: &str, days_ago: i64, trip_km: Option<i64>, volume_ml: i64, cost_gr: i64) -> LpgFill {
@@ -195,12 +261,9 @@ fn phone_with(data: &Dataset) -> Phone {
     let empty = Phone::start();
     let steps = serde_json::to_value(crate::data::db::replace_all(data)).unwrap();
     run(&empty.database, &steps);
-    // The first app has to outlive the start of the second: when Uxide replaces an app,
-    // it cannot make the native calls that the old one's cleanup asks for.
-    let Phone { app: first, database, .. } = empty;
-    let phone = Phone::with_database(database);
-    drop(first);
-    phone
+    let Phone { app, database, folder, .. } = empty;
+    drop(app);
+    Phone::with(database, folder)
 }
 
 #[test]
@@ -224,8 +287,9 @@ fn a_new_owner_goes_through_the_introduction_and_starts_with_a_full_tank() {
     phone.sees("Pomiar trwa.");
     assert_eq!(phone.count("SELECT count(*) FROM lpg_fills WHERE volume_ml = 0 AND full = 1"), 1);
 
-    let Phone { app: _first, database, .. } = phone;
-    let again = Phone::with_database(database);
+    let Phone { app, database, folder, .. } = phone;
+    drop(app);
+    let again = Phone::with(database, folder);
     again.sees("Pomiar trwa.");
 }
 
@@ -260,8 +324,7 @@ fn a_refuel_is_measured_saved_and_can_be_undone() {
     assert_eq!(phone.count("SELECT trip_m FROM lpg_fills ORDER BY at DESC LIMIT 1"), 405_000);
 
     phone.wait(700);
-    let (name, text) = phone.files.borrow().last().cloned().unwrap();
-    assert_eq!(name, "backup/lpgtracker-kopia.csv");
+    let text = phone.folder.read(BACKUP).unwrap();
     assert!(text.contains("38.500"), "{text}");
 
     phone.tap("Cofnij");
@@ -335,11 +398,12 @@ fn deleting_asks_first_and_returns_to_the_history() {
     phone.tap("zimny start");
     phone.sees("Odjęte od oszczędności");
     phone.tap("Edytuj wpis");
-    phone.confirms.set(false);
     phone.tap("Usuń zakup");
+    assert_eq!(phone.app.dialog_buttons(), ["Anuluj", "Usuń"]);
+    phone.answer(false);
     phone.sees("Edycja wpisu");
-    phone.confirms.set(true);
     phone.tap("Usuń zakup");
+    phone.answer(true);
     assert_eq!(phone.app.address(), "/history");
     phone.sees("3 wpisy");
     phone.sees("Usunięto zakup benzyny");
@@ -417,7 +481,7 @@ fn settings_are_checked_previewed_and_saved() {
     phone.sees("Folder kopii wybrany");
     phone.sees("Kopie");
     phone.wait(700);
-    assert_eq!(phone.files.borrow().last().unwrap().0, "lpgtracker-kopia.csv");
+    assert_eq!(phone.copied.take().unwrap(), "lpgtracker-kopia.csv");
 
     // The first switch is the date of the installation.
     assert!(phone.app.toggle(3));
@@ -440,13 +504,62 @@ fn the_theme_changes_at_once() {
 }
 
 #[test]
+fn the_date_and_the_hour_are_changed_one_by_one() {
+    let data = history();
+    let phone = phone_with(&data);
+    phone.app.open_link("lpgtracker://history");
+    phone.tap("zimny start");
+    phone.tap("Edytuj wpis");
+    let at = data.petrol[0].at;
+    phone.tap(&fmt_date(at));
+    phone.sees("5 mar 2026");
+    phone.sees(&fmt_time(at));
+    phone.tap(&fmt_time(at));
+    phone.sees("5 mar 2026");
+    phone.sees("17:45");
+}
+
+#[test]
+fn the_database_of_the_first_version_is_taken_over_once() {
+    let folder = Folder::new();
+    folder.write("documents/SQLite/lpgtracker.db", "old");
+    folder.write("documents/SQLite/lpgtracker.db-journal", "unfinished");
+    let phone = Phone::with(Connection::open_in_memory().unwrap(), folder);
+    let read = |phone: &Phone, path: &str| phone.folder.read(path);
+    assert_eq!(read(&phone, "databases/lpgtracker.db").as_deref(), Some("old"));
+    assert_eq!(read(&phone, "databases/lpgtracker.db-journal").as_deref(), Some("unfinished"));
+    assert_eq!(read(&phone, "documents/SQLite/lpgtracker.db").as_deref(), Some("old"));
+
+    phone.folder.write("databases/lpgtracker.db", "newer");
+    let Phone { app, database, folder, .. } = phone;
+    drop(app);
+    let again = Phone::with(database, folder);
+    assert_eq!(read(&again, "databases/lpgtracker.db").as_deref(), Some("newer"));
+}
+
+#[test]
+fn an_emptied_database_is_not_taken_for_a_new_phone() {
+    let folder = Folder::new();
+    folder.write(BACKUP, "copy");
+    let phone = Phone::with(Connection::open_in_memory().unwrap(), folder);
+    phone.sees("Baza jest pusta");
+    phone.sees_no("Zaczynamy");
+    phone.tap("Udostępnij kopię CSV");
+    assert_eq!(phone.shared(), ("lpgtracker-kopia.csv".into(), "copy".into()));
+}
+
+#[test]
 fn a_database_that_cannot_be_read_still_lets_the_data_out() {
-    let app = Headless::mount(App);
-    assert!(app.fail_native("Database.run", "file is not a database"));
-    assert!(app.texts().iter().any(|text| text == "file is not a database"));
-    assert!(app.tap("Udostępnij plik bazy SQLite"));
-    assert!(app.reply_native("Documents.shareStored", false));
-    assert!(app.texts().iter().any(|text| text == "Tego pliku jeszcze nie ma na urządzeniu."));
+    let folder = Folder::new();
+    folder.write("databases/lpgtracker.db", "damaged");
+    let phone = Phone::unanswered(Connection::open_in_memory().unwrap(), folder);
+    phone.broken.set(true);
+    phone.serve();
+    phone.sees("dysk jest pełny");
+    phone.tap("Udostępnij kopię CSV");
+    phone.sees("Tego pliku jeszcze nie ma na urządzeniu.");
+    phone.tap("Udostępnij plik bazy SQLite");
+    assert_eq!(phone.shared(), ("lpgtracker.db".into(), "damaged".into()));
 }
 
 #[test]
@@ -456,9 +569,20 @@ fn an_export_contains_everything() {
     phone.app.open_link("lpgtracker://settings");
     phone.serve();
     phone.tap("Eksportuj CSV i udostępnij");
-    let (name, text) = phone.files.borrow().last().cloned().unwrap();
+    let (name, text) = phone.shared();
     assert!(name.starts_with("lpgtracker-") && name.ends_with(".csv"), "{name}");
     let parsed = crate::domain::csv::parse_csv(&text);
     assert_eq!((parsed.fills.len(), parsed.petrol.len(), parsed.errors.len()), (3, 1, 0));
     assert_eq!(parsed.fills, crate::domain::csv::parse_csv(&export_csv(&data, now())).fills);
+}
+
+#[test]
+fn screen_readers_get_names_and_choices() {
+    let phone = phone_with(&history());
+    phone.app.open_link("lpgtracker://history");
+    assert_eq!(phone.app.is_selected("Wszystko"), Some(true));
+    assert_eq!(phone.app.is_selected("Benzyna"), Some(false));
+    phone.tap("Tankuj");
+    let labels = phone.app.labels();
+    assert!(labels.iter().any(|label| label == "Zatankowano LPG"), "{labels:?}");
 }
