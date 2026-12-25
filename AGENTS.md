@@ -1,41 +1,35 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+This is a mobile app in Rust, made with [Uxide](https://github.com/k18k/uxide) for Android and iOS. `PRODUCT.md` says what it is for; the interface is in Polish.
 
-## Expo has changed — do not trust your training data
+## Uxide is new: do not guess its API
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
-
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+It is not React, Leptos or Dioxus. Before writing UI code, read `skills/uxide/SKILL.md` in the revision that `Cargo.toml` names. Cargo keeps a checkout in `~/.cargo/git/checkouts/uxide-*`. A component runs once; only properties that read a signal change later.
 
 ## Commands
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
-
 ```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+cargo test                                   # calculations and whole screens, no device needed
+cargo clippy --all-targets -- -D warnings
+cargo fmt
+uxide check                                  # compiles the Rust code for iOS and Android
+uxide run ios --device <simulator>           # README.md says how to install `uxide`
 ```
 
-Run lint and typecheck before declaring any task done.
+Run the first three before calling a task done, and `uxide build ios` and `uxide build android` after changing Swift or Kotlin. `uxide run android` installs on a connected phone if there is one: unplug it or ask first.
 
-## Navigation & Routing
+## Where things go
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
-
-## Building with EAS
-
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+- `src/domain` calculates and knows nothing of the UI. Money is in grosze, volume in millilitres, distance in metres, all integers.
+- `src/data/native.rs` declares what is written in `ios/*.swift` and `android/modules/*.kt`. Change all three together.
+- `src/ui` holds the building blocks, `src/screens` one file for each screen. `src/screens/tests.rs` runs the app with real SQLite.
+- `target/uxide/` is generated. Change `uxide.toml` instead.
 
 ## Rules
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+- Owners have years of entries. Never change the app id, the name or the place of the database, its tables or the setting names without a migration, and keep `docs/CSV_FORMAT.md` true.
+- Save first, then show: the screen only shows what is in the database.
+
+## Traps of this Uxide revision
+
+- `grow` does nothing for a child of an `if`, `match` or `for` inside a `Row`: use plain functions for the children of a row. On iOS a `Row` in a `Row` takes the free space: use `compact` or a `View` for small ones.
+- Several nodes from `{expression}` in a `match` arm lose the parent's `gap`: wrap them in a `View` with a gap.
+- `ios/Taps.swift`, `ios/SwipeBack.swift` and `android/modules/NumberFields.kt` work around bugs of Uxide. Each names its issue: when you update Uxide, check whether they are still needed. More is in [the issues](https://github.com/k18k/uxide/issues).

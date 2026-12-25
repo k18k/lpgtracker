@@ -1,0 +1,25 @@
+[package]
+name = "zwrot-lpg"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+description = "Zwrot LPG: ile naprawdę oszczędza instalacja gazowa"
+
+[dependencies]
+# Uxide is not on crates.io yet. Keep this revision equal to the one of the
+# CLI in README.md and .github/workflows/android.yml.
+uxide = { git = "https://github.com/k18k/uxide", rev = "b28984c25be81a31b9740ef93b8b5e64201055b8" }
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+# Runs the app's own SQL in tests. The app uses the system's SQLite.
+rusqlite = { version = "0.37", features = ["bundled"] }
+
+[profile.release]
+strip = true
+lto = "thin"
+
+[workspace]

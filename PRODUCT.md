@@ -8,7 +8,7 @@ android
 
 ## Stack
 
-Expo (SDK 58) + React Native + TypeScript, Expo Router. Must run in Expo Go (only modules bundled with Expo Go); a standalone APK via EAS comes later without code changes. iOS stays compatible but is not the design target.
+Rust with [Uxide](https://github.com/k18k/uxide): native views, no web view and no JavaScript. What Uxide lacks (SQLite, date pickers, sharing files, charts) is written in Swift (`ios/`) and Kotlin (`android/`). One app id and one database file since the first version, made with Expo, so updates keep the data. iOS stays compatible but is not the design target.
 
 ## Users
 
@@ -31,7 +31,7 @@ Not a generic fuel log. The whole product is built around one cash model: hypoth
 
 ## Capabilities and Constraints
 
-- Fully offline: no backend, accounts, cloud, analytics, or unnecessary permissions. Local SQLite (expo-sqlite).
+- Fully offline: no backend, accounts, cloud, analytics, or unnecessary permissions. Local SQLite (the system's).
 - Polish UI, PLN, litres, kilometres, Polish number formatting (decimal comma).
 - Money computed in integer units (grosze) with no cumulative rounding drift; consumption averages are weighted (total litres / total distance).
 - Cash model: petrol purchases are deducted on their purchase date; LPG intervals are attributed to the date of the closing full fill.
