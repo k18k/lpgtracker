@@ -88,6 +88,12 @@ enum Shown {
 #[component]
 pub fn App() -> impl IntoView {
     theme::apply();
+    // Whoever changed the time zone was in the settings of the phone.
+    effect(|| {
+        if app_active() {
+            jiff::tz::reset_system_time_zone_cache();
+        }
+    });
     let store = Store::open();
     provide_context(store);
     let tab = signal(0_usize);

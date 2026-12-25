@@ -81,8 +81,7 @@ pub fn share_stored(stored: Stored, done: impl FnOnce(Result<bool, String>) + 's
 }
 
 fn export_name() -> String {
-    let d = local(now());
-    format!("lpgtracker-{}-{:02}-{:02}_{:02}{:02}.csv", d.year, d.month + 1, d.day, d.hour, d.minute)
+    local(now()).strftime("lpgtracker-%Y-%m-%d_%H%M.csv").to_string()
 }
 
 /// Writes the readable copy inside the app and, if the owner chose a folder, the one

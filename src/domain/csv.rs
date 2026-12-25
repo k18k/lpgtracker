@@ -7,8 +7,10 @@
 
 use std::collections::{HashMap, HashSet};
 
+use csv::{ReaderBuilder, StringRecord, Terminator, WriterBuilder};
+
 use super::money::{parse_decimal, price_from_cost, to_plain_decimal};
-use super::time::{MINUTE, from_local, from_utc, local};
+use super::time::{MINUTE, iso_local, parse_iso};
 use super::types::{Dataset, LpgFill, PetrolPurchase, Settings, ThemeChoice};
 
 pub const FORMAT: &str = "lpgtracker-csv";
@@ -35,38 +37,10 @@ const COLUMNS: [&str; 16] = [
 
 // ---------- writing ----------
 
-/// ISO 8601 in local time with explicit offset, e.g. 2026-10-21T14:32:00.000+02:00
-pub fn iso_local(ms: i64) -> String {
-    let d = local(ms);
-    let sign = if d.offset < 0 { '-' } else { '+' };
-    format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}{sign}{:02}:{:02}",
-        d.year,
-        d.month + 1,
-        d.day,
-        d.hour,
-        d.minute,
-        d.second,
-        d.milli,
-        d.offset.abs() / 60,
-        d.offset.abs() % 60
-    )
-}
-
-fn quote(value: &str) -> String {
-    let spaces = value.starts_with(char::is_whitespace) || value.ends_with(char::is_whitespace);
-    if spaces || value.contains(['"', ',', ';', '\r', '\n']) {
-        format!("\"{}\"", value.replace('"', "\"\""))
-    } else {
-        value.to_string()
-    }
-}
-
-fn line(cells: &[(&str, String)]) -> String {
-    let cell = |column: &&str| {
-        cells.iter().find(|(name, _)| name == column).map(|(_, value)| quote(value)).unwrap_or_default()
-    };
-    COLUMNS.iter().map(cell).collect::<Vec<_>>().join(",")
+/// One record: the named cells in the order of the columns.
+fn line(cells: &[(&str, String)]) -> Vec<String> {
+    let cell = |column: &&str| cells.iter().find(|(name, _)| name == column).map(|(_, value)| value.clone());
+    COLUMNS.iter().map(|column| cell(column).unwrap_or_default()).collect()
 }
 
 fn number(value: Option<i64>, scale: usize) -> String {
@@ -99,7 +73,7 @@ pub fn export_csv(data: &Dataset, now: i64) -> String {
         line(&[("record", record.into()), ("key", key.into()), ("value", value)])
     };
     let mut rows = vec![
-        COLUMNS.join(","),
+        COLUMNS.map(String::from).to_vec(),
         pair("meta", "format", FORMAT.into()),
         pair("meta", "version", VERSION.to_string()),
         pair("meta", "exported_at", iso_local(now)),
@@ -142,64 +116,16 @@ pub fn export_csv(data: &Dataset, now: i64) -> String {
             ("updated_at", iso_local(p.updated_at)),
         ])
     }));
-    format!("\u{feff}{}\r\n", rows.join("\r\n"))
+    // The mark at the start makes Excel read Polish letters.
+    let mut writer = WriterBuilder::new().terminator(Terminator::CRLF).from_writer("\u{feff}".as_bytes().to_vec());
+    for row in rows {
+        writer.write_record(row).expect("memory takes every row, and all have the same columns");
+    }
+    let bytes = writer.into_inner().expect("memory can be flushed");
+    String::from_utf8(bytes).expect("the cells are text")
 }
 
 // ---------- reading ----------
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Record {
-    pub fields: Vec<String>,
-    /// The line it starts on, from 1.
-    pub line: usize,
-}
-
-/// Splits RFC 4180 text into records; empty lines are left out.
-pub fn tokenize(text: &str, delimiter: char) -> Vec<Record> {
-    let mut records = Vec::new();
-    let mut fields: Vec<String> = Vec::new();
-    let mut field = String::new();
-    let mut quoted = false;
-    let (mut line, mut first_line) = (1, 1);
-    let mut chars = text.chars().peekable();
-    let finish = |fields: &mut Vec<String>, field: &mut String, line: usize, records: &mut Vec<Record>| {
-        fields.push(std::mem::take(field));
-        let fields = std::mem::take(fields);
-        if fields.len() > 1 || !fields[0].is_empty() {
-            records.push(Record { fields, line });
-        }
-    };
-    while let Some(c) = chars.next() {
-        match c {
-            '"' if quoted => {
-                if chars.next_if_eq(&'"').is_some() {
-                    field.push('"');
-                } else {
-                    quoted = false;
-                }
-            }
-            _ if quoted => {
-                line += usize::from(c == '\n');
-                field.push(c);
-            }
-            '"' if field.is_empty() => quoted = true,
-            '\r' | '\n' => {
-                if c == '\r' {
-                    chars.next_if_eq(&'\n');
-                }
-                finish(&mut fields, &mut field, first_line, &mut records);
-                line += 1;
-                first_line = line;
-            }
-            _ if c == delimiter => fields.push(std::mem::take(&mut field)),
-            _ => field.push(c),
-        }
-    }
-    if !field.is_empty() || !fields.is_empty() {
-        finish(&mut fields, &mut field, first_line, &mut records);
-    }
-    records
-}
 
 /// The settings a file names; the others stay as they are.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -266,65 +192,6 @@ impl ParsedCsv {
     }
 }
 
-/// Parses ISO 8601; a timestamp without offset is read as local time.
-pub fn parse_iso(text: &str) -> Option<i64> {
-    /// Takes exactly `count` digits from the front.
-    fn digits(rest: &mut &str, count: usize) -> Option<i64> {
-        let (head, tail) = rest.split_at_checked(count)?;
-        *rest = tail;
-        head.bytes().all(|c| c.is_ascii_digit()).then(|| head.parse().ok())?
-    }
-    fn skip(rest: &mut &str, wanted: &[char]) -> bool {
-        match rest.strip_prefix(wanted) {
-            Some(tail) => {
-                *rest = tail;
-                true
-            }
-            None => false,
-        }
-    }
-
-    let mut rest = text.trim();
-    let year = digits(&mut rest, 4)?;
-    let month = skip(&mut rest, &['-']).then(|| digits(&mut rest, 2))??;
-    let day = skip(&mut rest, &['-']).then(|| digits(&mut rest, 2))??;
-    let (mut hour, mut minute, mut second, mut milli) = (0, 0, 0, 0);
-    if rest.starts_with('T') || rest.starts_with(' ') && rest[1..].starts_with(|c: char| c.is_ascii_digit()) {
-        rest = &rest[1..];
-        hour = digits(&mut rest, 2)?;
-        minute = skip(&mut rest, &[':']).then(|| digits(&mut rest, 2))??;
-        if skip(&mut rest, &[':']) {
-            second = digits(&mut rest, 2)?;
-            if skip(&mut rest, &['.']) {
-                let length = rest.bytes().take_while(u8::is_ascii_digit).count();
-                if !(1..=3).contains(&length) {
-                    return None;
-                }
-                milli = digits(&mut rest, length)? * 10_i64.pow(3 - length as u32);
-            }
-        }
-    }
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) || hour > 23 || minute > 59 || second > 59 {
-        return None;
-    }
-    let fine = second * 1000 + milli;
-    let mut zone = rest.trim_start();
-    if zone.is_empty() {
-        return Some(from_local(year, month - 1, day, hour, minute) + fine);
-    }
-    let mut offset = 0;
-    if zone != "Z" {
-        let sign = if skip(&mut zone, &['-']) { -1 } else { skip(&mut zone, &['+']).then_some(1)? };
-        let hours = digits(&mut zone, 2)?;
-        skip(&mut zone, &[':']);
-        offset = sign * (hours * 60 + digits(&mut zone, 2)?);
-        if !zone.is_empty() {
-            return None;
-        }
-    }
-    Some(from_utc(year, month - 1, day, hour, minute) + fine - offset * MINUTE)
-}
-
 fn parse_bool(text: &str) -> Option<bool> {
     match text.to_lowercase().as_str() {
         "true" | "1" | "tak" | "yes" | "t" => Some(true),
@@ -339,13 +206,13 @@ struct Wrong;
 /// One record with its columns by name.
 struct Row<'a> {
     header: &'a HashMap<String, usize>,
-    fields: &'a [String],
+    fields: StringRecord,
     place: String,
 }
 
 impl Row<'_> {
     fn raw(&self, column: &str) -> &str {
-        self.header.get(column).and_then(|index| self.fields.get(*index)).map_or("", String::as_str)
+        self.header.get(column).and_then(|index| self.fields.get(*index)).unwrap_or_default()
     }
 
     fn get(&self, column: &str) -> &str {
@@ -390,10 +257,12 @@ pub fn parse_csv(input: &str) -> ParsedCsv {
         return parsed;
     }
     let first_line = text.lines().next().unwrap_or_default();
-    let delimiter = if first_line.matches(';').count() > first_line.matches(',').count() { ';' } else { ',' };
-    let records = tokenize(text, delimiter);
+    let delimiter = if first_line.matches(';').count() > first_line.matches(',').count() { b';' } else { b',' };
+    let mut reader =
+        ReaderBuilder::new().has_headers(false).flexible(true).delimiter(delimiter).from_reader(text.as_bytes());
+    let mut records = reader.records().filter_map(Result::ok);
     let mut header = HashMap::new();
-    for (index, name) in records.first().map(|r| r.fields.as_slice()).unwrap_or_default().iter().enumerate() {
+    for (index, name) in records.next().unwrap_or_default().iter().enumerate() {
         header.entry(name.trim().to_lowercase()).or_insert(index);
     }
     if !header.contains_key("record") || !header.contains_key("id") {
@@ -403,7 +272,13 @@ pub fn parse_csv(input: &str) -> ParsedCsv {
 
     let mut format = String::new();
     let mut seen = HashSet::new();
-    for Record { fields, line } in &records[1..] {
+    let (mut line, mut counted) = (1, 0);
+    for fields in records {
+        // The reader's own line numbers are wrong after Windows line ends and empty lines.
+        let end = fields.position().map_or(counted, |position| position.byte() as usize);
+        let start = text.len() - text[end..].trim_start_matches(['\r', '\n']).len();
+        line += text[counted..start].matches('\n').count();
+        counted = start;
         let row = Row { header: &header, fields, place: format!("Wiersz {line}") };
         let record = row.get("record").to_lowercase();
         match record.as_str() {

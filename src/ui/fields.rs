@@ -1,11 +1,12 @@
 //! Form fields. The label stands above and the unit next to the platform's own field.
 
+use jiff::civil::date;
 use uxide::prelude::*;
 
 use super::parts::icon;
 use super::theme::*;
 use crate::domain::format::{fmt_date, fmt_time};
-use crate::domain::time::{from_local, local};
+use crate::domain::time::{local, moment as moment_of};
 use crate::domain::validate::{Field, Issue};
 
 /// A field for a number, typed as text with a comma or a dot.
@@ -119,17 +120,17 @@ pub fn moment(label: &str, at: Signal<i64>, date_only: bool) -> View {
             .child(Style::Strong.text().text_with(move || show(at.get())).grow(1))
             .on_click(move || {
                 haptic();
-                let d = local(at.get_untracked());
+                let d = local(at.get_untracked()).datetime();
                 if time {
-                    let start = Time { hour: d.hour as u32, minute: d.minute as u32 };
+                    let start = Time { hour: d.hour() as u32, minute: d.minute() as u32 };
                     pick_time(start, move |picked| {
-                        at.set(from_local(d.year, d.month, d.day, picked.hour.into(), picked.minute.into()));
+                        at.set(moment_of(d.date().at(picked.hour as i8, picked.minute as i8, 0, 0)));
                     });
                 } else {
-                    let start = Date { year: d.year as i32, month: d.month as u32 + 1, day: d.day as u32 };
+                    let start = Date { year: d.year().into(), month: d.month() as u32, day: d.day() as u32 };
                     pick_date(start, move |picked| {
-                        let month = i64::from(picked.month) - 1;
-                        at.set(from_local(picked.year.into(), month, picked.day.into(), d.hour, d.minute));
+                        let day = date(picked.year as i16, picked.month as i8, picked.day as i8);
+                        at.set(moment_of(day.at(d.hour(), d.minute(), 0, 0)));
                     });
                 }
             })

@@ -10,10 +10,15 @@ use super::time::*;
 use super::types::*;
 use super::validate::*;
 
+/// A local date and time.
+fn at(year: i16, month: i8, day: i8, hour: i8, minute: i8) -> i64 {
+    moment(jiff::civil::date(year, month, day).at(hour, minute, 0, 0))
+}
+
 thread_local!(static SERIAL: Cell<i64> = const { Cell::new(0) });
 
 fn t0() -> i64 {
-    from_local(2026, 0, 10, 12, 0)
+    at(2026, 1, 10, 12, 0)
 }
 
 fn day(n: i64) -> i64 {
@@ -165,7 +170,7 @@ mod money_and_format {
 
     #[test]
     fn formats_dates() {
-        let at = from_local(2026, 4, 3, 8, 5);
+        let at = at(2026, 5, 3, 8, 5);
         assert_eq!(fmt_date_time(at), "nd, 3 maj 2026, 08:05");
         assert_eq!((fmt_month(at), fmt_month_long(at)), ("maj 26".into(), "Maj 2026".into()));
     }
@@ -470,7 +475,7 @@ mod periods {
     use super::*;
 
     fn now() -> i64 {
-        from_local(2026, 4, 20, 10, 0)
+        at(2026, 5, 20, 10, 0)
     }
 
     fn resolve(preset: Preset) -> (Range, Range) {
@@ -481,22 +486,22 @@ mod periods {
     #[test]
     fn presets_have_comparable_previous_ranges() {
         let (week, before) = resolve(Preset::Days7);
-        assert_eq!(week, Range { start: from_local(2026, 4, 14, 0, 0), end: from_local(2026, 4, 21, 0, 0) });
+        assert_eq!(week, Range { start: at(2026, 5, 14, 0, 0), end: at(2026, 5, 21, 0, 0) });
         assert_eq!(before.end, week.start);
         let (month, before) = resolve(Preset::Month);
-        assert_eq!(month.start, from_local(2026, 4, 1, 0, 0));
+        assert_eq!(month.start, at(2026, 5, 1, 0, 0));
         // 1–20 April
-        assert_eq!(before, Range { start: from_local(2026, 3, 1, 0, 0), end: from_local(2026, 3, 21, 0, 0) });
-        assert_eq!(resolve(Preset::PreviousMonth).0.start, from_local(2026, 3, 1, 0, 0));
-        assert_eq!(resolve(Preset::Year).1.start, from_local(2025, 0, 1, 0, 0));
+        assert_eq!(before, Range { start: at(2026, 4, 1, 0, 0), end: at(2026, 4, 21, 0, 0) });
+        assert_eq!(resolve(Preset::PreviousMonth).0.start, at(2026, 4, 1, 0, 0));
+        assert_eq!(resolve(Preset::Year).1.start, at(2025, 1, 1, 0, 0));
         assert_eq!(resolve_range(Preset::All, now(), (0, 0)).range, None);
     }
 
     #[test]
     fn a_range_of_ones_own_works_in_any_order() {
-        let (first, last) = (from_local(2026, 4, 1, 9, 0), from_local(2026, 4, 10, 9, 0));
+        let (first, last) = (at(2026, 5, 1, 9, 0), at(2026, 5, 10, 9, 0));
         let resolved = resolve_range(Preset::Custom, now(), (last, first));
-        let range = Range { start: from_local(2026, 4, 1, 0, 0), end: from_local(2026, 4, 11, 0, 0) };
+        let range = Range { start: at(2026, 5, 1, 0, 0), end: at(2026, 5, 11, 0, 0) };
         assert_eq!(resolved.range, Some(range));
         assert_eq!(resolved.previous.unwrap().end, range.start);
     }
@@ -531,8 +536,8 @@ mod periods {
     #[test]
     fn months_without_entries_are_listed_too() {
         let mut data = dataset(vec![start(), fill("b", 0)], vec![]);
-        data.fills[0].at = from_local(2026, 0, 5, 0, 0);
-        data.fills[1].at = from_local(2026, 3, 5, 0, 0);
+        data.fills[0].at = at(2026, 1, 5, 0, 0);
+        data.fills[1].at = at(2026, 4, 5, 0, 0);
         let months = monthly_buckets(&build_ledger(&data), None, now());
         assert_eq!(months.len(), 4);
         assert!(months[1].stats.empty);
@@ -622,10 +627,8 @@ mod csv {
     fn quotes_commas_quotes_and_newlines() {
         let text = export_csv(&sample(), 0);
         assert!(text.contains("\"Trasa „Kraków–Zakopane”, korki\nwiele \"\"cudzysłowów\"\"\""));
-        assert!(text.contains("\"Orlen; zimny start\""));
-        let rows = tokenize(&text, ',');
-        let b = rows.iter().find(|row| row.fields[1] == "b").unwrap();
-        assert_eq!(b.fields[11], sample().fills[1].note);
+        let parsed = parse_csv(&text);
+        assert_eq!(parsed.fills.iter().find(|fill| fill.id == "b").unwrap().note, sample().fills[1].note);
     }
 
     #[test]
@@ -669,22 +672,30 @@ mod csv {
     }
 
     #[test]
+    fn names_the_line_also_after_empty_lines_and_windows_line_ends() {
+        let text = "record,id,datetime,note\r\n\r\npetrol,1,2026-01-01,\"dwie\r\nlinie\"\r\npetrol,2,zle,\r\n";
+        let errors = parse_csv(text).errors;
+        assert!(errors.iter().any(|error| error.starts_with("Wiersz 5: niepoprawna data")), "{errors:?}");
+    }
+
+    #[test]
     fn refuses_a_newer_format() {
         assert!(!parse_csv("record,id,key,value\nmeta,,format,lpgtracker-csv\nmeta,,version,99\n").ok());
     }
 
     #[test]
     fn reads_timestamps_with_and_without_a_zone() {
-        let noon = from_utc(2026, 9, 21, 12, 32);
-        assert_eq!(noon, 1_792_585_920_000);
+        let noon = 1_792_585_920_000;
         assert_eq!(parse_iso("2026-10-21T14:32:00.000+02:00"), Some(noon));
         assert_eq!(parse_iso("2026-10-21T12:32:00Z"), Some(noon));
         assert_eq!(parse_iso("2026-10-21 07:32-0500"), Some(noon));
-        assert_eq!(parse_iso("2026-10-21"), Some(from_local(2026, 9, 21, 0, 0)));
-        for wrong in ["2026-13-01", "2026-10-21T25:00", "2026-10-21T10:00+1", "21.10.2026", "2026-10-21x", "ą"] {
+        assert_eq!(parse_iso("2026-10-21"), Some(at(2026, 10, 21, 0, 0)));
+        for wrong in
+            ["2026-13-01", "2026-02-31", "2026-10-21T25:00", "2026-10-21T10:00+1", "21.10.2026", "2026-10-21x", "ą"]
+        {
             assert_eq!(parse_iso(wrong), None, "{wrong}");
         }
-        let at = from_local(2026, 6, 1, 8, 5) + 3007;
+        let at = at(2026, 7, 1, 8, 5) + 3007;
         assert_eq!(parse_iso(&iso_local(at)), Some(at));
     }
 

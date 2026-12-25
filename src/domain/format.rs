@@ -126,36 +126,40 @@ const MONTHS_LONG: [&str; 12] = [
 const WEEKDAYS_SHORT: [&str; 7] = ["nd", "pn", "wt", "śr", "cz", "pt", "sb"];
 
 pub fn fmt_date(ms: i64) -> String {
-    format!("{} {}", fmt_day(ms), local(ms).year)
+    format!("{} {}", fmt_day(ms), local(ms).year())
 }
 
 /// A date without its year.
 pub fn fmt_day(ms: i64) -> String {
     let d = local(ms);
-    format!("{} {}", d.day, MONTHS_SHORT[d.month as usize])
+    format!("{} {}", d.day(), MONTHS_SHORT[d.month() as usize - 1])
 }
 
 pub fn fmt_time(ms: i64) -> String {
-    let d = local(ms);
-    format!("{:02}:{:02}", d.hour, d.minute)
+    local(ms).strftime("%H:%M").to_string()
 }
 
 pub fn fmt_date_time(ms: i64) -> String {
-    format!("{}, {}, {}", WEEKDAYS_SHORT[local(ms).weekday], fmt_date(ms), fmt_time(ms))
+    format!(
+        "{}, {}, {}",
+        WEEKDAYS_SHORT[local(ms).weekday().to_sunday_zero_offset() as usize],
+        fmt_date(ms),
+        fmt_time(ms)
+    )
 }
 
 /// "maj 26"
 pub fn fmt_month(ms: i64) -> String {
     let d = local(ms);
-    format!("{} {:02}", MONTHS_SHORT[d.month as usize], d.year % 100)
+    format!("{} {:02}", MONTHS_SHORT[d.month() as usize - 1], d.year() % 100)
 }
 
 /// "Maj 2026"
 pub fn fmt_month_long(ms: i64) -> String {
     let d = local(ms);
-    let name = MONTHS_LONG[d.month as usize];
+    let name = MONTHS_LONG[d.month() as usize - 1];
     let first = name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default();
-    format!("{first}{} {}", name.chars().skip(1).collect::<String>(), d.year)
+    format!("{first}{} {}", name.chars().skip(1).collect::<String>(), d.year())
 }
 
 /// Polish plural: 1 tankowanie, 2–4 tankowania, 5+ tankowań.
