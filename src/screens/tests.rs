@@ -1,14 +1,14 @@
 //! The whole app without a phone: SQLite is real, the other native parts are played.
 
 use std::cell::Cell;
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::{env, fs, process};
 
 use rusqlite::types::Value as Sql;
 use rusqlite::{Connection, params_from_iter};
 use serde_json::{Value, json};
 use uxide::headless::Headless;
+use uxide::prelude::{data_dir, ux};
 
 use super::App;
 use crate::domain::csv::export_csv;
@@ -16,43 +16,26 @@ use crate::domain::format::{fmt_date, fmt_time};
 use crate::domain::time::{DAY, now};
 use crate::domain::types::{Dataset, LpgFill, PetrolPurchase, Settings};
 
-/// The app's folders on disk, deleted at the end.
-struct Folder(PathBuf);
+/// Files of the app: their paths in its folder, and what is in them.
+type Files = Vec<(PathBuf, Vec<u8>)>;
 
-impl Folder {
-    fn new() -> Folder {
-        static LAST: AtomicU32 = AtomicU32::new(0);
-        let number = LAST.fetch_add(1, Ordering::Relaxed);
-        Folder(env::temp_dir().join(format!("zwrot-lpg-test-{}-{number}", process::id())))
-    }
-
-    fn write(&self, path: &str, content: &str) {
-        let path = self.0.join(path);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, content).unwrap();
-    }
-
-    fn read(&self, path: &str) -> Option<String> {
-        fs::read_to_string(self.0.join(path)).ok()
-    }
-
-    fn places(&self) -> Value {
-        let path = |name: &str| self.0.join(name).to_str().unwrap().to_string();
-        json!({ "documents": path("documents"), "databases": path("databases") })
-    }
+fn files_in(folder: &Path) -> Files {
+    let entries = fs::read_dir(folder).into_iter().flatten().map(|entry| entry.unwrap().path());
+    entries
+        .flat_map(|path| if path.is_dir() { files_in(&path) } else { vec![(path.clone(), fs::read(path).unwrap())] })
+        .collect()
 }
 
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(Path::new(&self.0));
-    }
+fn file(path: &str, content: &str) -> (PathBuf, Vec<u8>) {
+    (path.into(), content.into())
 }
 
-const BACKUP: &str = "documents/backup/lpgtracker-kopia.csv";
+const BACKUP: &str = "backup/lpgtracker-kopia.csv";
 
 struct Phone {
     app: Headless,
-    folder: Folder,
+    /// The folder of the app, which goes away with it.
+    folder: PathBuf,
     database: Connection,
     answered: Cell<usize>,
     /// Every file written to the owner's folder: its name.
@@ -62,25 +45,47 @@ struct Phone {
 
 impl Phone {
     fn start() -> Phone {
-        Phone::with(Connection::open_in_memory().unwrap(), Folder::new())
+        Phone::with(Connection::open_in_memory().unwrap(), Files::new())
     }
 
-    fn with(database: Connection, folder: Folder) -> Phone {
-        let phone = Phone::unanswered(database, folder);
+    fn with(database: Connection, files: Files) -> Phone {
+        let phone = Phone::unanswered(database, files);
         phone.serve();
         phone
     }
 
     /// An app that waits for its first answers.
-    fn unanswered(database: Connection, folder: Folder) -> Phone {
+    fn unanswered(database: Connection, files: Files) -> Phone {
+        let app = Headless::mount(move || {
+            for (path, content) in files {
+                let path = data_dir().unwrap().join(path);
+                fs::create_dir_all(path.parent().unwrap()).unwrap();
+                fs::write(path, content).unwrap();
+            }
+            ux! { App {} }
+        });
         Phone {
-            app: Headless::mount(App),
-            folder,
+            app,
+            folder: data_dir().unwrap(),
             database,
             answered: Cell::new(0),
             copied: Cell::default(),
             broken: Cell::new(false),
         }
+    }
+
+    /// Closes the app and starts it again with what it has saved.
+    fn restart(self) -> Phone {
+        let files = files_in(&self.folder);
+        let files = files.into_iter().map(|(path, content)| (path.strip_prefix(&self.folder).unwrap().into(), content));
+        let files = files.collect();
+        let Phone { app, database, .. } = self;
+        drop(app);
+        Phone::with(database, files)
+    }
+
+    fn read(&self, path: &str) -> Option<String> {
+        fs::read_to_string(self.folder.join(path)).ok()
     }
 
     /// Answers the native calls until there are no new ones.
@@ -96,7 +101,6 @@ impl Phone {
                     continue;
                 }
                 "Database.run" => run(&self.database, &arguments["steps"]),
-                "Documents.places" => self.folder.places(),
                 "Documents.writeToFolder" => {
                     self.copied.set(Some(text("name")));
                     Value::Null
@@ -261,9 +265,7 @@ fn phone_with(data: &Dataset) -> Phone {
     let empty = Phone::start();
     let steps = serde_json::to_value(crate::data::db::replace_all(data)).unwrap();
     run(&empty.database, &steps);
-    let Phone { app, database, folder, .. } = empty;
-    drop(app);
-    Phone::with(database, folder)
+    empty.restart()
 }
 
 #[test]
@@ -287,9 +289,7 @@ fn a_new_owner_goes_through_the_introduction_and_starts_with_a_full_tank() {
     phone.sees("Pomiar trwa.");
     assert_eq!(phone.count("SELECT count(*) FROM lpg_fills WHERE volume_ml = 0 AND full = 1"), 1);
 
-    let Phone { app, database, folder, .. } = phone;
-    drop(app);
-    let again = Phone::with(database, folder);
+    let again = phone.restart();
     again.sees("Pomiar trwa.");
 }
 
@@ -324,7 +324,7 @@ fn a_refuel_is_measured_saved_and_can_be_undone() {
     assert_eq!(phone.count("SELECT trip_m FROM lpg_fills ORDER BY at DESC LIMIT 1"), 405_000);
 
     phone.wait(700);
-    let text = phone.folder.read(BACKUP).unwrap();
+    let text = phone.read(BACKUP).unwrap();
     assert!(text.contains("38.500"), "{text}");
 
     phone.tap("Cofnij");
@@ -462,6 +462,22 @@ fn statistics_follow_the_period_and_the_basis() {
 }
 
 #[test]
+fn a_finger_on_a_chart_shows_its_values() {
+    let phone = phone_with(&history());
+    phone.app.open_link("lpgtracker://stats");
+    phone.serve();
+    let chart = "Ceny LPG i benzyny z kolejnych tankowań.";
+    let shapes = phone.app.shapes(chart).len();
+    phone.sees_no("3,19\n");
+    assert!(phone.app.hold(chart, Some((60.0, 50.0))));
+    phone.healthy();
+    phone.sees(&format!("{}\nLPG\n3,19\nBenzyna\n6,49", crate::domain::format::fmt_day(history().fills[0].at)));
+    assert!(phone.app.shapes(chart).len() > shapes);
+    assert!(phone.app.hold(chart, None));
+    assert_eq!(phone.app.shapes(chart).len(), shapes);
+}
+
+#[test]
 fn settings_are_checked_previewed_and_saved() {
     let phone = phone_with(&history());
     phone.app.open_link("lpgtracker://settings");
@@ -521,27 +537,19 @@ fn the_date_and_the_hour_are_changed_one_by_one() {
 
 #[test]
 fn the_database_of_the_first_version_is_taken_over_once() {
-    let folder = Folder::new();
-    folder.write("documents/SQLite/lpgtracker.db", "old");
-    folder.write("documents/SQLite/lpgtracker.db-journal", "unfinished");
-    let phone = Phone::with(Connection::open_in_memory().unwrap(), folder);
-    let read = |phone: &Phone, path: &str| phone.folder.read(path);
-    assert_eq!(read(&phone, "databases/lpgtracker.db").as_deref(), Some("old"));
-    assert_eq!(read(&phone, "databases/lpgtracker.db-journal").as_deref(), Some("unfinished"));
-    assert_eq!(read(&phone, "documents/SQLite/lpgtracker.db").as_deref(), Some("old"));
+    let files = vec![file("SQLite/lpgtracker.db", "old"), file("SQLite/lpgtracker.db-journal", "unfinished")];
+    let phone = Phone::with(Connection::open_in_memory().unwrap(), files);
+    assert_eq!(phone.read("lpgtracker.db").as_deref(), Some("old"));
+    assert_eq!(phone.read("lpgtracker.db-journal").as_deref(), Some("unfinished"));
+    assert_eq!(phone.read("SQLite/lpgtracker.db").as_deref(), Some("old"));
 
-    phone.folder.write("databases/lpgtracker.db", "newer");
-    let Phone { app, database, folder, .. } = phone;
-    drop(app);
-    let again = Phone::with(database, folder);
-    assert_eq!(read(&again, "databases/lpgtracker.db").as_deref(), Some("newer"));
+    fs::write(phone.folder.join("lpgtracker.db"), "newer").unwrap();
+    assert_eq!(phone.restart().read("lpgtracker.db").as_deref(), Some("newer"));
 }
 
 #[test]
 fn an_emptied_database_is_not_taken_for_a_new_phone() {
-    let folder = Folder::new();
-    folder.write(BACKUP, "copy");
-    let phone = Phone::with(Connection::open_in_memory().unwrap(), folder);
+    let phone = Phone::with(Connection::open_in_memory().unwrap(), vec![file(BACKUP, "copy")]);
     phone.sees("Baza jest pusta");
     phone.sees_no("Zaczynamy");
     phone.tap("Udostępnij kopię CSV");
@@ -550,9 +558,8 @@ fn an_emptied_database_is_not_taken_for_a_new_phone() {
 
 #[test]
 fn a_database_that_cannot_be_read_still_lets_the_data_out() {
-    let folder = Folder::new();
-    folder.write("databases/lpgtracker.db", "damaged");
-    let phone = Phone::unanswered(Connection::open_in_memory().unwrap(), folder);
+    let files = vec![file("lpgtracker.db", "damaged")];
+    let phone = Phone::unanswered(Connection::open_in_memory().unwrap(), files);
     phone.broken.set(true);
     phone.serve();
     phone.sees("dysk jest pełny");

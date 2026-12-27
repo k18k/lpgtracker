@@ -11,12 +11,10 @@ pub fn recovery(error: String) -> impl IntoView {
     let message = signal(String::new());
     let share = move |stored: Stored| {
         move || {
-            share_stored(stored, move |result| {
-                message.set(match result {
-                    Ok(true) => String::new(),
-                    Ok(false) => "Tego pliku jeszcze nie ma na urządzeniu.".into(),
-                    Err(error) => error,
-                });
+            message.set(match share_stored(stored) {
+                Ok(true) => String::new(),
+                Ok(false) => "Tego pliku jeszcze nie ma na urządzeniu.".into(),
+                Err(error) => error.to_string(),
             });
         }
     };

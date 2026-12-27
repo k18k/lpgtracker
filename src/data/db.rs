@@ -132,37 +132,22 @@ pub fn write(steps: Vec<Sql>, done: impl FnOnce(Result<(), String>) + 'static) {
 }
 
 /// Creates the tables if they are not there yet, and reads everything.
-pub fn load(done: impl FnOnce(Result<Dataset, String>) + 'static) {
-    files::prepare_database(move |prepared| match prepared {
-        Ok(has_backup) => read_all(move |result| {
-            done(result.and_then(|data| {
-                // A backup is written after every change. Android deletes a database it finds
-                // damaged and goes on with an empty one, which must not pass for a new phone.
-                if has_backup && !data.settings.onboarded {
-                    return Err("Baza jest pusta, choć aplikacja zapisywała już dane. Kopia CSV je zawiera.".into());
-                }
-                Ok(data)
-            }));
-        }),
-        Err(error) => done(Err(error)),
-    });
-}
-
-fn read_all(done: impl FnOnce(Result<Dataset, String>) + 'static) {
-    Database::run(DB_FILE, vec![Sql::new("PRAGMA user_version")]).then(move |result| {
-        let version =
-            result.map(|tables| tables.first().and_then(|rows| rows.0.first()?.first()?.as_i64()).unwrap_or(0));
-        match version {
-            Err(error) => return done(Err(error)),
-            Ok(version) if version > SCHEMA_VERSION => {
-                return done(Err(format!("Baza pochodzi z nowszej wersji aplikacji (schemat {version}).")));
-            }
-            Ok(_) => {}
-        }
-        let mut steps = SCHEMA.map(Sql::new).to_vec();
-        steps.extend([READ_SETTINGS, READ_FILLS, READ_PETROL].map(Sql::new));
-        Database::run(DB_FILE, steps).then(move |result| done(result.and_then(|tables| read(&tables))));
-    });
+pub async fn load() -> Result<Dataset, String> {
+    let has_backup = files::prepare_database()?;
+    let version = Database::run(DB_FILE, vec![Sql::new("PRAGMA user_version")]).await?;
+    let version = version.first().and_then(|rows| rows.0.first()?.first()?.as_i64()).unwrap_or(0);
+    if version > SCHEMA_VERSION {
+        return Err(format!("Baza pochodzi z nowszej wersji aplikacji (schemat {version})."));
+    }
+    let mut steps = SCHEMA.map(Sql::new).to_vec();
+    steps.extend([READ_SETTINGS, READ_FILLS, READ_PETROL].map(Sql::new));
+    let data = read(&Database::run(DB_FILE, steps).await?)?;
+    // A backup is written after every change. Android deletes a database it finds
+    // damaged and goes on with an empty one, which must not pass for a new phone.
+    if has_backup && !data.settings.onboarded {
+        return Err("Baza jest pusta, choć aplikacja zapisywała już dane. Kopia CSV je zawiera.".into());
+    }
+    Ok(data)
 }
 
 fn read(tables: &[Rows]) -> Result<Dataset, String> {

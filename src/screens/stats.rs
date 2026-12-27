@@ -7,9 +7,8 @@ use crate::domain::forecast::Basis;
 use crate::domain::format::*;
 use crate::domain::periods::*;
 use crate::domain::time::{DAY, now, start_of_month};
-use crate::ui::chart::{BAR_HEIGHT, LINE_HEIGHT};
-use crate::ui::chart::{Bar, LineChart, Series, bar_chart, legend};
-use crate::ui::drawing::{chart_empty, drawing};
+use crate::ui::chart::{Bar, BarChart, LineChart, Series, legend, shown};
+use crate::ui::drawing::chart_empty;
 use crate::ui::fields::{moment, pair};
 use crate::ui::labels::{confidence, km_distance, km_estimate, lpg_serial};
 use crate::ui::parts::*;
@@ -107,7 +106,7 @@ fn payback(now: &Snapshot) -> View {
                 zl(cost)
             ),
         };
-        card.child(drawing(LINE_HEIGHT, move || chart.draw()))
+        card.child(shown(chart))
     } else {
         card.child(chart_empty("Wykres narastających oszczędności pojawi się po pierwszym pełnym pomiarze."))
     };
@@ -274,7 +273,7 @@ fn monthly(months: &[MonthBucket]) -> View {
         })
         .collect();
     let count = months.len();
-    let picture = move || bar_chart(&bars, zl_axis, format!("Oszczędności netto w {count} miesiącach."));
+    let chart = BarChart { bars, format: zl_axis, summary: format!("Oszczędności netto w {count} miesiącach.") };
 
     let cell = |text: String, align: Align| Style::Caption.say(text).align(align).grow(1);
     let mut lines = vec![
@@ -310,7 +309,7 @@ fn monthly(months: &[MonthBucket]) -> View {
                 .into_view(),
         );
     }
-    padded(12).child(drawing(BAR_HEIGHT, picture)).child(View::new().gap(8).child(lined(lines)))
+    padded(12).child(shown(chart)).child(View::new().gap(8).child(lined(lines)))
 }
 
 fn charts(now: &Snapshot, range: &ResolvedRange, current: &PeriodStats) -> Vec<Node> {
@@ -330,7 +329,7 @@ fn charts(now: &Snapshot, range: &ResolvedRange, current: &PeriodStats) -> Vec<N
         if chart.series.len() > 1 {
             card = card.child(legend(&chart.series));
         }
-        card.child(drawing(LINE_HEIGHT, move || chart.draw()))
+        card.child(shown(chart))
     };
     let mut parts = Vec::new();
 

@@ -6,12 +6,29 @@ use std::{fs, io};
 use uxide::prelude::*;
 
 use super::db::DB_FILE;
-use super::native::{Documents, Places};
+use super::native::Documents;
 use crate::domain::csv::export_csv;
 use crate::domain::time::{local, now};
 use crate::domain::types::Dataset;
 
 const BACKUP_NAME: &str = "lpgtracker-kopia.csv";
+
+/// The folders that belong to the app. What is in them is the owners' data, so they
+/// must not move.
+struct Places {
+    /// Where the first version of the app kept its files, and the backup is.
+    documents: PathBuf,
+    /// Where Uxide keeps its databases.
+    databases: PathBuf,
+}
+
+fn places() -> io::Result<Places> {
+    let data = data_dir().ok_or(io::ErrorKind::NotFound)?;
+    // On iOS `data` is Library/Application Support, on Android it is files.
+    let documents = if cfg!(target_os = "ios") { data.join("../../Documents") } else { data.clone() };
+    let databases = if cfg!(target_os = "android") { data.join("../databases") } else { data };
+    Ok(Places { documents, databases })
+}
 
 /// The copy inside the app.
 fn backup_path(places: &Places) -> PathBuf {
@@ -50,13 +67,11 @@ fn take_over(places: &Places) -> io::Result<()> {
     replace_file(&new, &fs::read(old)?)
 }
 
-/// Has to end before the database is opened. `done` learns whether there is a backup,
+/// Has to be called before the database is opened. Says whether there is a backup,
 /// which means that this app has saved something before.
-pub fn prepare_database(done: impl FnOnce(Result<bool, String>) + 'static) {
-    Documents::places().then(move |places| {
-        let taken = take_over(&places).map(|()| backup_path(&places).exists());
-        done(taken.map_err(|error| format!("Nie można przenieść bazy: {error}")));
-    });
+pub fn prepare_database() -> Result<bool, String> {
+    let taken = places().and_then(|places| take_over(&places).map(|()| backup_path(&places).exists()));
+    taken.map_err(|error| format!("Nie można przenieść bazy: {error}"))
 }
 
 /// A file inside the app that the owner can take out if the app breaks.
@@ -66,18 +81,18 @@ pub enum Stored {
     Database,
 }
 
-/// Hands the file to another app; `done` gets false if there is none.
-pub fn share_stored(stored: Stored, done: impl FnOnce(Result<bool, String>) + 'static) {
-    Documents::places().then(move |places| {
-        let (paths, name, mime) = match stored {
-            Stored::Backup => (vec![backup_path(&places)], BACKUP_NAME, "text/csv"),
-            Stored::Database => {
-                (vec![places.databases.join(DB_FILE), old_database(&places)], DB_FILE, "application/vnd.sqlite3")
-            }
-        };
-        let Some(path) = paths.into_iter().find(|path| path.exists()) else { return done(Ok(false)) };
-        done(fs::read(path).map(|content| share_file(name, mime, content)).map(|()| true).map_err(|e| e.to_string()));
-    });
+/// Hands the file to another app; false if there is none.
+pub fn share_stored(stored: Stored) -> io::Result<bool> {
+    let places = places()?;
+    let (paths, name, mime) = match stored {
+        Stored::Backup => (vec![backup_path(&places)], BACKUP_NAME, "text/csv"),
+        Stored::Database => {
+            (vec![places.databases.join(DB_FILE), old_database(&places)], DB_FILE, "application/vnd.sqlite3")
+        }
+    };
+    let Some(path) = paths.into_iter().find(|path| path.exists()) else { return Ok(false) };
+    share_file(name, mime, fs::read(path)?);
+    Ok(true)
 }
 
 fn export_name() -> String {
@@ -90,10 +105,7 @@ fn export_name() -> String {
 pub fn back_up(data: &Dataset, done: impl FnOnce(Option<String>) + 'static) {
     let text = export_csv(data, now());
     // Best effort: the database itself is the primary store.
-    let copy = text.clone();
-    Documents::places().then(move |places| {
-        let _ = replace_file(&backup_path(&places), copy.as_bytes());
-    });
+    let _ = places().and_then(|places| replace_file(&backup_path(&places), text.as_bytes()));
     match &data.settings.backup_dir_uri {
         Some(folder) => Documents::write_to_folder(folder.clone(), BACKUP_NAME, text).then(|result| done(result.err())),
         None => done(None),

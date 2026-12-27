@@ -1,20 +1,11 @@
 import UIKit
 import UniformTypeIdentifiers
 
-/// The app's folders and one the owner chooses, for `Documents` in src/data/native.rs.
+/// A folder outside the app that the owner chooses, for `Documents` in src/data/native.rs.
 @objc(Documents)
 final class Documents: NSObject, UIDocumentPickerDelegate {
     /// The open question for a folder.
     private var picking: UxideCall?
-
-    @objc func places(_ call: UxideCall) {
-        func path(_ folder: FileManager.SearchPathDirectory) -> String {
-            FileManager.default.urls(for: folder, in: .userDomainMask)[0].path
-        }
-        call.reply(["documents": path(.documentDirectory), "databases": path(.applicationSupportDirectory)])
-    }
-
-    // MARK: A folder outside the app
 
     @objc func pickFolder(_ call: UxideCall) {
         picking?.reply(nil as String?)

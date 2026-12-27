@@ -99,12 +99,14 @@ impl Store {
             backup: signal(BackupStatus::default()),
             imports: signal(0),
         };
-        db::load(move |result| match result {
-            Ok(data) => batch(|| {
-                store.snapshot.set(Snapshot::new(data, 1));
-                store.phase.set(Phase::Ready);
-            }),
-            Err(error) => store.phase.set(Phase::Failed(error)),
+        spawn(async move {
+            match db::load().await {
+                Ok(data) => batch(|| {
+                    store.snapshot.set(Snapshot::new(data, 1));
+                    store.phase.set(Phase::Ready);
+                }),
+                Err(error) => store.phase.set(Phase::Failed(error)),
+            }
         });
         store
     }

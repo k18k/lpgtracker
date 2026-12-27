@@ -110,25 +110,12 @@ pub fn chip(label: &str, selected: impl Fn() -> bool + Copy + 'static, on_click:
         })
 }
 
-/// Chips in as many rows as they need. Uxide does not wrap rows, so the width of the
-/// labels is estimated, a little too wide.
-pub fn chips<T: Copy + PartialEq + 'static>(choices: &[(T, &'static str)], selected: Signal<T>) -> View {
-    const GAP: f64 = 8.0;
-    let room = (window_size().width - 32.0).clamp(280.0, 900.0);
-    let mut rows = Vec::new();
-    let (mut row, mut width) = (Row::new().gap(GAP), 0.0);
-    for (value, label) in choices {
+/// Chips in as many rows as they need.
+pub fn chips<T: Copy + PartialEq + 'static>(choices: &[(T, &'static str)], selected: Signal<T>) -> Row {
+    choices.iter().fold(Row::new().gap(8).wrap(true), |row, (value, label)| {
         let value = *value;
-        let needed = label.chars().count() as f64 * 7.2 + 20.0;
-        if width > 0.0 && width + GAP + needed > room {
-            rows.push(std::mem::take(&mut row).into_view());
-            (row, width) = (Row::new().gap(GAP), 0.0);
-        }
-        width += if width > 0.0 { GAP + needed } else { needed };
-        row = row.child(chip(label, move || selected.get() == value, move || selected.set(value)));
-    }
-    rows.push(row.into_view());
-    View::new().gap(GAP).child(rows)
+        row.child(chip(label, move || selected.get() == value, move || selected.set(value)))
+    })
 }
 
 /// One choice of a few, side by side.

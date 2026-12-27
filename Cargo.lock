@@ -706,9 +706,9 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "uxide"
-version = "0.1.1"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "baa95978a4b3e27ad7cf503f116a56d328e45ec20f75fd30a05aaae7f3937fed"
+checksum = "d2587dd8ef5d602e2251a2048af81537d64b6d3d09c4504a1940f4a17f1f91f2"
 dependencies = [
  "block2",
  "jni",
@@ -728,9 +728,9 @@ dependencies = [
 
 [[package]]
 name = "uxide-macros"
-version = "0.1.1"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5b97aeaf4c8536d09a15f231d5782377e42985bc0399ba66aa96ed87400ba1a"
+checksum = "866f434932fdfc1b21356689761333adbe1829823cfe177881f8f11e8d591540"
 dependencies = [
  "proc-macro2",
  "quote",

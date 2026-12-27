@@ -7,18 +7,9 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import dev.uxide.Call
 import java.io.IOException
-import org.json.JSONObject
 
-/** The app's folders and one the owner chooses, for `Documents` in src/data/native.rs. */
+/** A folder outside the app that the owner chooses, for `Documents` in src/data/native.rs. */
 class Documents {
-    fun places(call: Call) = call.reply(
-        JSONObject()
-            .put("documents", call.activity.filesDir.path)
-            .put("databases", call.activity.getDatabasePath("any").parent),
-    )
-
-    // --- A folder outside the app ---
-
     fun pickFolder(call: Call) {
         call.open(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)) { code, data ->
             val uri = data?.data

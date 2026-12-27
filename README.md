@@ -11,7 +11,7 @@ Potrzebny jest [Rust](https://rustup.rs), a do tego Xcode (iOS) albo Android Stu
 Narzędzie `uxide` powinno mieć tę samą wersję co biblioteka w [Cargo.toml](Cargo.toml):
 
 ```bash
-cargo install --locked uxide-cli --version 0.1.1
+cargo install --locked uxide-cli --version 0.4.1
 rustup target add aarch64-apple-ios-sim aarch64-apple-ios
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 ```
@@ -30,7 +30,7 @@ rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-and
 | [src/domain](src/domain) | Obliczenia: pomiary od pełna do pełna, prognoza, statystyki, CSV |
 | [src/data](src/data) | Baza, kopie zapasowe i stan wspólny dla ekranów |
 | [src/ui](src/ui), [src/screens](src/screens) | Wygląd i ekrany |
-| [ios](ios), [android](android) | To, czego Uxide jeszcze nie ma: wykresy i folder kopii zapasowej |
+| [ios](ios), [android](android) | To, czego Uxide jeszcze nie ma: tocząca się liczba i folder kopii zapasowej |
 | [uxide.toml](uxide.toml) | Nazwa, identyfikator, ikona, fonty |
 | [docs/CSV_FORMAT.md](docs/CSV_FORMAT.md) | Format eksportu i kopii zapasowej |
 

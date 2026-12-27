@@ -10,7 +10,7 @@ import android.view.View
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** What the two views have in common: the drawing from src/ui/drawing.rs, sizes, colors and fonts. */
+/** What FigureView draws with: its content from src/ui/drawing.rs, sizes, colors and fonts. */
 abstract class Drawn(context: Context) : View(context) {
     protected var content: JSONObject? = null
     protected val density: Float get() = resources.displayMetrics.density
@@ -59,8 +59,6 @@ abstract class Drawn(context: Context) : View(context) {
         return paint.measureText(string)
     }
 
-    protected val regular: Typeface by lazy { font("Barlow", "400") }
-    protected val medium: Typeface by lazy { font("Barlow", "500") }
     protected val figures: Typeface by lazy { font("Barlow Condensed", "700") }
 
     /** A font from uxide.toml, by the list that Uxide puts next to the files. */
@@ -72,5 +70,3 @@ abstract class Drawn(context: Context) : View(context) {
         Typeface.DEFAULT
     }
 }
-
-fun JSONArray.objects(): List<JSONObject> = List(length()) { getJSONObject(it) }
