@@ -13,7 +13,3 @@
 # Local settings
 .env*.local
 .DS_Store
-
-# design tooling scratch
-.impeccable/mocks/
-.impeccable/review/

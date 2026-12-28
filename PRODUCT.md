@@ -1,14 +1,12 @@
 # Product
 
-<!-- impeccable:product-schema 1 -->
-
 ## Platform
 
 android
 
 ## Stack
 
-Rust with [Uxide](https://github.com/k18k/uxide): native views, no web view and no JavaScript. What Uxide lacks (SQLite, date pickers, sharing files, charts) is written in Swift (`ios/`) and Kotlin (`android/`). One app id and one database file since the first version, made with Expo, so updates keep the data. iOS stays compatible but is not the design target.
+Rust with [Uxide](https://github.com/k18k/uxide): native views, no web view and no JavaScript. Only the rolling number is written in Swift (`ios/`) and Kotlin (`android/`). One app id and one database file since the first version, made with Expo, so updates keep the data. iOS stays compatible but is not the design target.
 
 ## Users
 
