@@ -1,0 +1,41 @@
+[app]
+name = "Zwrot LPG"
+# Phones that have the app know it by this id: it must not change.
+id = "pl.zwrotlpg.app"
+version = "1.0.0"
+build = 1
+icon = "assets/images/icon.png"
+platforms = ["ios", "android"]
+scheme = "lpgtracker"
+orientation = "portrait"
+# Dates and system buttons follow the language of the app.
+languages = ["pl"]
+
+[[font]]
+family = "Barlow"
+weight = 400
+file = "assets/fonts/Barlow-Regular.ttf"
+
+[[font]]
+family = "Barlow"
+weight = 500
+file = "assets/fonts/Barlow-Medium.ttf"
+
+[[font]]
+family = "Barlow"
+weight = 600
+file = "assets/fonts/Barlow-SemiBold.ttf"
+
+[[font]]
+family = "Barlow Condensed"
+weight = 600
+file = "assets/fonts/BarlowCondensed-SemiBold.ttf"
+
+[[font]]
+family = "Barlow Condensed"
+weight = 700
+file = "assets/fonts/BarlowCondensed-Bold.ttf"
+
+[android]
+# The app works offline, and without this permission everybody can see that.
+internet = false

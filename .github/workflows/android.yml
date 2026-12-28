@@ -28,14 +28,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npx expo lint
-      - run: npx jest --ci
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
 
   apk:
     needs: checks
@@ -43,50 +40,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      # Native builds (Skia, worklets) exhaust the default runner: free disk, add swap.
-      - name: Free disk space and add swap
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android/sdk/ndk/2[0-6]* "$AGENT_TOOLSDIRECTORY/CodeQL" || true
-          sudo swapoff -a || true
-          sudo fallocate -l 10G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
-          free -h; df -h /
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - run: npm ci
+      - run: |
+          rustup toolchain install stable --profile minimal && rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - uses: gradle/actions/setup-gradle@v4
+      # The command and the framework have to be of the same version.
+      - run: cargo install --locked uxide-cli --version "$(cargo tree --locked --depth 0 --package uxide --prefix none | sed 's/^uxide v//; s/ .*//')"
 
       - name: Set version from build number
         id: version
         run: |
           VERSION="1.0.${{ github.run_number }}"
-          node -e "
-            const fs = require('fs');
-            const a = JSON.parse(fs.readFileSync('app.json', 'utf8'));
-            a.expo.version = '$VERSION';
-            a.expo.android.versionCode = ${{ github.run_number }};
-            fs.writeFileSync('app.json', JSON.stringify(a, null, 2));
-          "
+          sed -i "s/^version = .*/version = \"$VERSION\"/; s/^build = .*/build = ${{ github.run_number }}/" uxide.toml
+          grep -A6 '^\[app\]' uxide.toml
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Generate native Android project
-        run: npx expo prebuild --platform android --no-install
-        env:
-          CI: 1
-
-      - uses: gradle/actions/setup-gradle@v4
-
       - name: Build release APK
-        working-directory: android
-        # arm64 only: every current phone, half the native compile time and memory.
-        run: ./gradlew assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
-        env:
-          CMAKE_BUILD_PARALLEL_LEVEL: 2
+        run: uxide build android
 
       - name: Sign with the project key
         env:
@@ -98,7 +74,7 @@ jobs:
           if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1; fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          IN=android/app/build/outputs/apk/release/app-release.apk
+          IN=target/uxide/zwrot-lpg/android/app/build/outputs/apk/release/app-release-unsigned.apk
           OUT="$RUNNER_TEMP/zwrot-lpg-${{ steps.version.outputs.version }}.apk"
           "$BT/zipalign" -c -P 16 4 "$IN" || { "$BT/zipalign" -f -P 16 4 "$IN" "$RUNNER_TEMP/aligned.apk"; IN="$RUNNER_TEMP/aligned.apk"; }
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.p12" --ks-type PKCS12 \

@@ -11,7 +11,7 @@ po każdej zmianie (wewnątrz aplikacji i, jeśli wskazano, w wybranym folderze 
 
 - UTF-8 z BOM (polskie znaki poprawnie w Excelu).
 - Separator pól: przecinek. Wiersze: CRLF. Cytowanie wg RFC 4180: pole z przecinkiem,
-  średnikiem, cudzysłowem lub nową linią jest w `"..."`, a cudzysłów w środku podwaja się (`""`).
+  cudzysłowem lub nową linią jest w `"..."`, a cudzysłów w środku podwaja się (`""`).
 - Liczby w eksporcie: kropka dziesiętna, bez separatorów tysięcy, pełna zapisana precyzja.
 - Daty: ISO 8601 z przesunięciem strefy, np. `2026-10-21T14:32:00.000+02:00`.
 - Importer przyjmuje też: separator `;`, przecinek dziesiętny (`3,49`), daty bez strefy

@@ -1,56 +1,44 @@
-# Welcome to your Expo app 👋
+# Zwrot LPG
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplikacja, która liczy, ile naprawdę oszczędza instalacja LPG w samochodzie i kiedy się zwróci.
+Działa bez internetu i bez konta, a dane zostają w telefonie. Co i dlaczego: [PRODUCT.md](PRODUCT.md).
 
-## Get started
+Napisana w Ruście z [Uxide](https://github.com/k18k/uxide), z natywnymi widokami na iOS i Androidzie.
 
-1. Install dependencies
+## Uruchomienie
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Potrzebny jest [Rust](https://rustup.rs), a do tego Xcode (iOS) albo Android Studio z NDK i Java 17 (Android).
+Narzędzie `uxide` powinno mieć tę samą wersję co biblioteka w [Cargo.toml](Cargo.toml):
 
 ```bash
-npm run reset-project
+cargo install --locked uxide-cli --version 0.5.0
+rustup target add aarch64-apple-ios-sim aarch64-apple-ios
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+| Polecenie | Co robi |
+|---|---|
+| `cargo test` | Testy obliczeń i całych ekranów, bez telefonu |
+| `uxide run ios` | Uruchamia w symulatorze (`--device <nazwa>` wybiera który) |
+| `uxide run android` | Uruchamia w emulatorze albo na telefonie (`--device <numer z adb devices>` wybiera gdzie) |
+| `uxide build android` | Buduje niepodpisany plik APK |
 
-### Other setup steps
+## Gdzie co jest
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+| Miejsce | Zawartość |
+|---|---|
+| [src/domain](src/domain) | Obliczenia: pomiary od pełna do pełna, prognoza, statystyki, CSV |
+| [src/data](src/data) | Baza, kopie zapasowe i stan wspólny dla ekranów |
+| [src/ui](src/ui), [src/screens](src/screens) | Wygląd i ekrany |
+| [ios](ios), [android](android) | To, czego Uxide jeszcze nie ma: tocząca się liczba |
+| [uxide.toml](uxide.toml) | Nazwa, identyfikator, ikona, fonty |
+| [docs/CSV_FORMAT.md](docs/CSV_FORMAT.md) | Format eksportu i kopii zapasowej |
 
-## Learn more
+Projekty Xcode i Gradle powstają same w `target/uxide/`; nie ma sensu ich edytować.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Wydania
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Każda zmiana na `main` buduje podpisany plik APK i publikuje go w GitHub Releases ([android.yml](.github/workflows/android.yml)).
+Nowa wersja instaluje się na poprzednią i zachowuje dane, także te z pierwszej wersji aplikacji, zrobionej w Expo.
 
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Fonty Barlow i Barlow Condensed są na licencji [OFL](assets/fonts/LICENSE.txt).
