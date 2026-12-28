@@ -6,7 +6,6 @@ use std::{fs, io};
 use uxide::prelude::*;
 
 use super::db::DB_FILE;
-use super::native::Documents;
 use crate::domain::csv::export_csv;
 use crate::domain::time::{local, now};
 use crate::domain::types::Dataset;
@@ -107,7 +106,10 @@ pub fn back_up(data: &Dataset, done: impl FnOnce(Option<String>) + 'static) {
     // Best effort: the database itself is the primary store.
     let _ = places().and_then(|places| replace_file(&backup_path(&places), text.as_bytes()));
     match &data.settings.backup_dir_uri {
-        Some(folder) => Documents::write_to_folder(folder.clone(), BACKUP_NAME, text).then(|result| done(result.err())),
+        Some(folder) => {
+            let folder = UserFolder::from_url(folder.as_str());
+            Folders::write(folder, BACKUP_NAME, Bytes::from(text.as_bytes())).then(|result| done(result.err()));
+        }
         None => done(None),
     }
 }

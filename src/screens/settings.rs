@@ -3,7 +3,6 @@ use uxide::prelude::*;
 
 use super::{open_import, open_simulator};
 use crate::data::files::{save_export, share_export};
-use crate::data::native::Documents;
 use crate::domain::format::{fmt_date_time, to_input, zl};
 use crate::domain::ledger::{build_ledger, compute_totals};
 use crate::domain::money::parse_decimal;
@@ -240,22 +239,16 @@ fn data_and_backup() -> Vec<Node> {
         });
     };
     let choose = move || {
-        Documents::pick_folder().then(move |result| match result {
-            Ok(Some(folder)) => store.update_settings(
-                move |settings| settings.backup_dir_uri = Some(folder),
-                move || store.say("Folder kopii ustawiony"),
-            ),
-            Ok(None) => {}
-            Err(error) => failed(error),
+        Folders::pick().then(move |folder| {
+            if let Some(folder) = folder {
+                store.update_settings(
+                    move |settings| settings.backup_dir_uri = Some(folder.url().into()),
+                    move || store.say("Folder kopii ustawiony"),
+                );
+            }
         });
     };
     let folder = memo(move || store.settings().backup_dir_uri);
-    let folder_name = signal(String::new());
-    effect(move || {
-        if let Some(folder) = folder.get() {
-            Documents::folder_name(folder).then(move |name| folder_name.set(name));
-        }
-    });
 
     vec![
         padded(12)
@@ -279,7 +272,7 @@ fn data_and_backup() -> Vec<Node> {
                     if folder.get().is_some() { "Folder kopii wybrany" } else { "Folder kopii nie jest wybrany" }
                 })}
                 {Style::Caption.text().color(MUTED).text_with(move || match folder.get() {
-                    Some(_) => folder_name.get(),
+                    Some(folder) => UserFolder::from_url(folder).name(),
                     None => "Kopia jest wtedy tylko wewnątrz aplikacji.".into(),
                 })}
                 if let Some(error) = store.backup.get().folder_error {

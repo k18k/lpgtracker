@@ -101,12 +101,11 @@ impl Phone {
                     continue;
                 }
                 "Database.run" => run(&self.database, &arguments["steps"]),
-                "Documents.writeToFolder" => {
+                "Folders.write" => {
                     self.copied.set(Some(text("name")));
                     Value::Null
                 }
-                "Documents.pickFolder" => json!("bookmark:Kopie:abc"),
-                "Documents.folderName" => json!("Kopie"),
+                "Folders.pick" => json!("content://com.android.externalstorage.documents/tree/primary%3AKopie"),
                 "Exports.share" => Value::Null,
                 "Dates.pickDate" => json!("2026-03-05"),
                 "Dates.pickTime" => json!("17:45"),

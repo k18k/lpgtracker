@@ -142,8 +142,8 @@ pub async fn load() -> Result<Dataset, String> {
     let mut steps = SCHEMA.map(Sql::new).to_vec();
     steps.extend([READ_SETTINGS, READ_FILLS, READ_PETROL].map(Sql::new));
     let data = read(&Database::run(DB_FILE, steps).await?)?;
-    // A backup is written after every change. Android deletes a database it finds
-    // damaged and goes on with an empty one, which must not pass for a new phone.
+    // A backup is written after every change, so an empty database beside one has
+    // lost its data, and must not pass for a new phone.
     if has_backup && !data.settings.onboarded {
         return Err("Baza jest pusta, choć aplikacja zapisywała już dane. Kopia CSV je zawiera.".into());
     }
