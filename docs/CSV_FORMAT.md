@@ -77,15 +77,15 @@ Wpis LPG z `litres = 0`, `amount_pln = 0` i `full_tank = true` to znacznik
 record,id,datetime,amount_pln,litres,price_pln_per_l,trip_km,full_tank,restart,petrol_price_pln_per_l,odometer_km,note,created_at,updated_at,key,value
 meta,,,,,,,,,,,,,,format,lpgtracker-csv
 meta,,,,,,,,,,,,,,version,1
-setting,,,,,,,,,,,,,,install_cost_pln,4300.00
-setting,,,,,,,,,,,,,,ref_consumption_l_per_100km,8.300
+setting,,,,,,,,,,,,,,install_cost_pln,3600.00
+setting,,,,,,,,,,,,,,ref_consumption_l_per_100km,7.500
 lpg,lpg_a1,2026-10-01T18:00:00.000+02:00,133.00,38.000,3.500,,true,false,6.690,,"Start, pełny bak",2026-10-01T18:01:00.000+02:00,2026-10-01T18:01:00.000+02:00,,
-lpg,lpg_b2,2026-10-08T17:30:00.000+02:00,140.00,40.000,3.500,450.000,true,false,6.690,182345,,2026-10-08T17:31:00.000+02:00,2026-10-08T17:31:00.000+02:00,,
+lpg,lpg_b2,2026-10-08T17:30:00.000+02:00,140.00,40.000,3.500,450.000,true,false,6.690,123456,,2026-10-08T17:31:00.000+02:00,2026-10-08T17:31:00.000+02:00,,
 petrol,pb_c3,2026-10-05T08:10:00.000+02:00,30.00,,,,,,,,zimny start,2026-10-05T08:11:00.000+02:00,2026-10-05T08:11:00.000+02:00,,
 ```
 
-Wynik: spalanie 8,89 l/100 km, koszt LPG 140,00 zł, benzyna hipotetycznie 249,87 zł,
-oszczędność 109,87 zł, po odjęciu benzyny 79,87 zł.
+Wynik: spalanie 8,89 l/100 km, koszt LPG 140,00 zł, benzyna hipotetycznie 225,79 zł,
+oszczędność 85,79 zł, po odjęciu benzyny 55,79 zł.
 
 ## Surowa baza
 

@@ -298,7 +298,7 @@ fn lpg_form(existing: Option<LpgFill>) -> Vec<Node> {
                         "Zaznacz, gdy brakuje wpisu albo licznik nie był wyzerowany. Odcinek kończący się tutaj nie będzie liczony.",
                         Switch::new().value(restart),
                     )}
-                    {number("Przebieg całkowity (opcjonalnie)", odometer, "km", "np. 184200").whole()}
+                    {number("Przebieg całkowity (opcjonalnie)", odometer, "km", "np. 120000").whole()}
                     {text_field("Notatka", remark, "np. trasa, stacja, zimno", true)}
                 }
             }

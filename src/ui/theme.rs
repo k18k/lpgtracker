@@ -1,4 +1,4 @@
-//! British racing green with racing yellow, like the car this app was made for. Colors
+//! British racing green with racing yellow. Colors
 //! carry meaning: LPG = yellow, petrol = blue, gain = green, loss = red.
 
 use uxide::prelude::*;

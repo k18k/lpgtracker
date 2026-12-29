@@ -3,7 +3,7 @@
 //! - unit prices: "milli" = 1/1000 zł per litre (3,49 zł/l -> 3490)
 //! - volume: millilitres
 //! - distance: metres
-//! - reference consumption: millilitres per 100 km (8,3 l/100 km -> 8300)
+//! - reference consumption: millilitres per 100 km (7,5 l/100 km -> 7500)
 //! - timestamps: epoch milliseconds
 
 use serde::{Deserialize, Serialize};
