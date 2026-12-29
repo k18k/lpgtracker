@@ -1,20 +1,32 @@
-//! Polish number and date formatting, done by hand so results do not depend on
-//! the phone's language.
+//! Numbers and dates in the language of the app, done by hand so that they are the
+//! same on every phone.
+
+use uxide::prelude::{language, t};
 
 use super::time::local;
 
 pub const NBSP: char = '\u{a0}';
 const MINUS: &str = "−";
 
-/// Groups integer digits with non-breaking spaces; Polish leaves 4-digit numbers ungrouped.
+fn is_polish() -> bool {
+    language() == "pl"
+}
+
+/// What stands before the decimals.
+pub fn decimal_mark() -> &'static str {
+    if is_polish() { "," } else { "." }
+}
+
+/// Groups the digits of a whole number. Numbers of four digits stay as they are.
 fn group(digits: &str) -> String {
     if digits.len() <= 4 {
         return digits.to_string();
     }
+    let mark = if is_polish() { NBSP } else { ',' };
     let mut grouped = String::new();
     for (index, digit) in digits.chars().enumerate() {
         if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            grouped.push(NBSP);
+            grouped.push(mark);
         }
         grouped.push(digit);
     }
@@ -37,12 +49,12 @@ fn scaled(value: i64, scale: usize, decimals: usize, plus: bool) -> String {
         _ if plus => "+",
         _ => "",
     };
-    let comma = if decimals > 0 { "," } else { "" };
-    format!("{sign}{}{comma}{fraction}", group(whole))
+    let mark = if decimals > 0 { decimal_mark() } else { "" };
+    format!("{sign}{}{mark}{fraction}", group(whole))
 }
 
 /// Formats an integer scaled by 10^scale with `decimals` fraction digits
-/// (rounded half away from zero), decimal comma.
+/// (rounded half away from zero).
 pub fn fmt_scaled(value: i64, scale: usize, decimals: usize) -> String {
     scaled(value, scale, decimals, false)
 }
@@ -95,7 +107,7 @@ pub fn fmt_percent_signed(basis_points: i64) -> String {
     format!("{}%", scaled(basis_points, 2, 0, true))
 }
 
-/// Integer -> plain editable string with decimal comma ("3,49"), trimming trailing zeros past `min`.
+/// Integer -> plain editable string ("3,49"), trimming trailing zeros past `min`.
 pub fn to_input(value: Option<i64>, scale: usize, min: usize) -> String {
     let Some(value) = value else { return String::new() };
     let digits = format!("{:0>width$}", value.abs(), width = scale + 1);
@@ -105,25 +117,17 @@ pub fn to_input(value: Option<i64>, scale: usize, min: usize) -> String {
         fraction.pop();
     }
     let sign = if value < 0 { "-" } else { "" };
-    if fraction.is_empty() { format!("{sign}{whole}") } else { format!("{sign}{whole},{fraction}") }
+    if fraction.is_empty() { format!("{sign}{whole}") } else { format!("{sign}{whole}{}{fraction}", decimal_mark()) }
 }
 
-const MONTHS_SHORT: [&str; 12] = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
-const MONTHS_LONG: [&str; 12] = [
-    "styczeń",
-    "luty",
-    "marzec",
-    "kwiecień",
-    "maj",
-    "czerwiec",
-    "lipiec",
-    "sierpień",
-    "wrzesień",
-    "październik",
-    "listopad",
-    "grudzień",
-];
-const WEEKDAYS_SHORT: [&str; 7] = ["nd", "pn", "wt", "śr", "cz", "pt", "sb"];
+/// One of the words of a text, such as a month.
+fn word(words: String, index: usize) -> String {
+    words.split(' ').nth(index).unwrap_or_default().to_string()
+}
+
+fn month_short(ms: i64) -> String {
+    word(t!("date.months_short"), local(ms).month() as usize - 1)
+}
 
 pub fn fmt_date(ms: i64) -> String {
     format!("{} {}", fmt_day(ms), local(ms).year())
@@ -131,8 +135,7 @@ pub fn fmt_date(ms: i64) -> String {
 
 /// A date without its year.
 pub fn fmt_day(ms: i64) -> String {
-    let d = local(ms);
-    format!("{} {}", d.day(), MONTHS_SHORT[d.month() as usize - 1])
+    format!("{} {}", local(ms).day(), month_short(ms))
 }
 
 pub fn fmt_time(ms: i64) -> String {
@@ -142,7 +145,7 @@ pub fn fmt_time(ms: i64) -> String {
 pub fn fmt_date_time(ms: i64) -> String {
     format!(
         "{}, {}, {}",
-        WEEKDAYS_SHORT[local(ms).weekday().to_sunday_zero_offset() as usize],
+        word(t!("date.weekdays"), local(ms).weekday().to_sunday_zero_offset() as usize),
         fmt_date(ms),
         fmt_time(ms)
     )
@@ -150,23 +153,11 @@ pub fn fmt_date_time(ms: i64) -> String {
 
 /// "maj 26"
 pub fn fmt_month(ms: i64) -> String {
-    let d = local(ms);
-    format!("{} {:02}", MONTHS_SHORT[d.month() as usize - 1], d.year() % 100)
+    t!("date.month", month: month_short(ms), year: local(ms).strftime("%y"))
 }
 
 /// "Maj 2026"
 pub fn fmt_month_long(ms: i64) -> String {
     let d = local(ms);
-    let name = MONTHS_LONG[d.month() as usize - 1];
-    let first = name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default();
-    format!("{first}{} {}", name.chars().skip(1).collect::<String>(), d.year())
-}
-
-/// Polish plural: 1 tankowanie, 2–4 tankowania, 5+ tankowań.
-pub fn plural<'a>(n: usize, one: &'a str, few: &'a str, many: &'a str) -> &'a str {
-    match (n, n % 10, n % 100) {
-        (1, ..) => one,
-        (_, 2..=4, 0..=11 | 15..) => few,
-        _ => many,
-    }
+    format!("{} {}", word(t!("date.months"), d.month() as usize - 1), d.year())
 }

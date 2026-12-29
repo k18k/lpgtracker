@@ -1,4 +1,7 @@
 use std::cell::Cell;
+use std::collections::HashSet;
+
+use uxide::headless::Headless;
 
 use super::csv::*;
 use super::forecast::*;
@@ -92,6 +95,12 @@ fn role(ledger: &Ledger, id: &str) -> FillRole {
     ledger.fill_info[id].role
 }
 
+/// Texts and numbers are in the language of this phone while it is there.
+fn phone(language: &str) -> Headless {
+    uxide::set_languages(&["en", "pl"]);
+    Headless::mount_in(language, || "")
+}
+
 /// Readable in assertions: normal spaces and a normal minus.
 fn plain(text: String) -> String {
     text.replace(NBSP, " ").replace('−', "-")
@@ -143,6 +152,7 @@ mod money_and_format {
 
     #[test]
     fn formats_money_with_a_comma_and_groups_from_five_digits() {
+        let _phone = phone("pl-PL");
         assert_eq!(plain(zl(14_000)), "140,00 zł");
         assert_eq!(plain(zl(123_456)), "1234,56 zł");
         assert_eq!(plain(zl(1_234_567)), "12 345,67 zł");
@@ -155,6 +165,7 @@ mod money_and_format {
 
     #[test]
     fn formats_units() {
+        let _phone = phone("pl-PL");
         assert_eq!(plain(fmt_price(3490)), "3,49 zł/l");
         assert_eq!(plain(fmt_litres(40_230)), "40,23 l");
         assert_eq!(plain(fmt_km(450_000, 0)), "450 km");
@@ -166,6 +177,7 @@ mod money_and_format {
 
     #[test]
     fn prepares_input_strings() {
+        let _phone = phone("pl-PL");
         assert_eq!(to_input(Some(3490), 3, 0), "3,49");
         assert_eq!(to_input(Some(3000), 3, 2), "3,00");
         assert_eq!(to_input(Some(7500), 3, 0), "7,5");
@@ -174,14 +186,33 @@ mod money_and_format {
     }
 
     #[test]
-    fn pluralises_in_polish() {
-        let word = |n| plural(n, "tankowanie", "tankowania", "tankowań");
-        assert_eq!([1, 3, 12, 22, 25].map(word), ["tankowanie", "tankowania", "tankowań", "tankowania", "tankowań"]);
-        assert_eq!([0, 14, 21, 112].map(word), ["tankowań"; 4]);
+    fn numbers_and_dates_follow_the_language() {
+        let _phone = phone("en-GB");
+        assert_eq!(plain(zl(123_456)), "1234.56 zł");
+        assert_eq!(plain(zl(-123_456_789)), "-1,234,567.89 zł");
+        assert_eq!(to_input(Some(3490), 3, 0), "3.49");
+        let at = at(2026, 5, 3, 8, 5);
+        assert_eq!(fmt_date_time(at), "Sun, 3 May 2026, 08:05");
+        assert_eq!((fmt_month(at), fmt_month_long(at)), ("May ’26".into(), "May 2026".into()));
+        // A phone in a third language gets English.
+        let _phone = phone("de-DE");
+        assert_eq!(fmt_date(at), "3 May 2026");
+    }
+
+    #[test]
+    fn months_and_weekdays_are_complete() {
+        for language in ["pl-PL", "en-GB"] {
+            let _phone = phone(language);
+            let months: HashSet<String> = (1..=12).map(|month| fmt_day(at(2026, month, 1, 0, 0))).collect();
+            let long: HashSet<String> = (1..=12).map(|month| fmt_month_long(at(2026, month, 1, 0, 0))).collect();
+            let days: HashSet<String> = (4..11).map(|day| fmt_date_time(at(2026, 5, day, 0, 0))[..3].into()).collect();
+            assert_eq!((months.len(), long.len(), days.len()), (12, 12, 7), "{language}");
+        }
     }
 
     #[test]
     fn formats_dates() {
+        let _phone = phone("pl-PL");
         let at = at(2026, 5, 3, 8, 5);
         assert_eq!(fmt_date_time(at), "nd, 3 maj 2026, 08:05");
         assert_eq!((fmt_month(at), fmt_month_long(at)), ("maj 26".into(), "Maj 2026".into()));
@@ -558,6 +589,7 @@ mod periods {
 
     #[test]
     fn savings_add_up_over_time_and_reach_milestones() {
+        let _phone = phone("pl-PL");
         let mut data = history(2);
         data.petrol.push(petrol(3, 3000));
         let series = cumulative_series(&build_ledger(&data));
@@ -625,6 +657,7 @@ mod csv {
 
     #[test]
     fn round_trips_every_record_and_setting() {
+        let _phone = phone("pl-PL");
         let data = sample();
         let text = export_csv(&data, day(20));
         assert!(text.starts_with("\u{feff}record,id,datetime"));
@@ -637,6 +670,7 @@ mod csv {
 
     #[test]
     fn quotes_commas_quotes_and_newlines() {
+        let _phone = phone("pl-PL");
         let text = export_csv(&sample(), 0);
         assert!(text.contains("\"Trasa „Kraków–Zakopane”, korki\nwiele \"\"cudzysłowów\"\"\""));
         let parsed = parse_csv(&text);
@@ -645,6 +679,7 @@ mod csv {
 
     #[test]
     fn accepts_a_file_edited_in_a_spreadsheet() {
+        let _phone = phone("pl-PL");
         let parsed = parse_csv(
             "record;id;datetime;amount_pln;litres;price_pln_per_l;trip_km;full_tank;restart;petrol_price_pln_per_l;note\n\
              lpg;x1;2026-03-01T10:00:00+01:00;140,00;40,000;3,50;;true;false;6,69;\"Pierwszy; pełny\"\n\
@@ -660,6 +695,7 @@ mod csv {
 
     #[test]
     fn says_what_is_wrong_with_a_file() {
+        let _phone = phone("pl-PL");
         assert!(parse_csv("").errors[0].contains("pusty"));
         assert!(parse_csv("a,b,c\n1,2,3").errors[0].contains("nie jest plik"));
         let bad = parse_csv(
@@ -685,6 +721,7 @@ mod csv {
 
     #[test]
     fn names_the_line_also_after_empty_lines_and_windows_line_ends() {
+        let _phone = phone("pl-PL");
         let text = "record,id,datetime,note\r\n\r\npetrol,1,2026-01-01,\"dwie\r\nlinie\"\r\npetrol,2,zle,\r\n";
         let errors = parse_csv(text).errors;
         assert!(errors.iter().any(|error| error.starts_with("Wiersz 5: niepoprawna data")), "{errors:?}");
@@ -692,6 +729,7 @@ mod csv {
 
     #[test]
     fn refuses_a_newer_format() {
+        let _phone = phone("pl-PL");
         assert!(!parse_csv("record,id,key,value\nmeta,,format,lpgtracker-csv\nmeta,,version,99\n").ok());
     }
 
@@ -713,6 +751,7 @@ mod csv {
 
     #[test]
     fn merging_adds_what_is_new_and_keeps_the_newer_edit() {
+        let _phone = phone("pl-PL");
         let existing = sample();
         let mut incoming = parse_csv(&export_csv(&existing, 0));
         incoming.fills[1].note = "poprawione".into();
@@ -733,6 +772,7 @@ mod csv {
 
     #[test]
     fn replacing_keeps_only_the_backup_folder() {
+        let _phone = phone("pl-PL");
         let mut existing = sample();
         existing.settings.backup_dir_uri = Some("content://folder".into());
         let incoming = parse_csv(&export_csv(&dataset(vec![start()], vec![]), 0));
@@ -744,6 +784,7 @@ mod csv {
 
     #[test]
     fn importing_the_same_file_again_changes_nothing() {
+        let _phone = phone("pl-PL");
         let existing = sample();
         let plan = plan_import(&existing, &parse_csv(&export_csv(&existing, 0)), ImportMode::Merge);
         assert_eq!(plan.identical, existing.entries());
@@ -752,6 +793,7 @@ mod csv {
 
     #[test]
     fn the_documented_example_gives_the_documented_results() {
+        let _phone = phone("pl-PL");
         let docs = include_str!("../../docs/CSV_FORMAT.md");
         let example = docs.split("```csv\n").nth(1).and_then(|rest| rest.split("```").next()).unwrap();
         let parsed = parse_csv(example);
@@ -792,12 +834,14 @@ mod validation {
 
     #[test]
     fn volume_amount_and_petrol_price_are_needed() {
+        let _phone = phone("pl-PL");
         let empty = LpgDraft { volume_ml: None, cost_gr: Some(0), petrol_price_milli: None, ..draft() };
         assert_eq!(fields(empty, true), [Field::Volume, Field::Cost, Field::PetrolPrice]);
     }
 
     #[test]
     fn distance_is_needed_unless_measurement_starts() {
+        let _phone = phone("pl-PL");
         let unknown = LpgDraft { trip_m: None, ..draft() };
         assert_eq!(fields(unknown.clone(), true), [Field::Trip]);
         assert_eq!(fields(LpgDraft { trip_m: Some(0), ..draft() }, true), [Field::Trip]);
@@ -807,6 +851,7 @@ mod validation {
 
     #[test]
     fn warns_about_odd_values() {
+        let _phone = phone("pl-PL");
         let warned = |draft| fields(draft, false);
         assert_eq!(warned(LpgDraft { price_milli: Some(35_000), ..draft() }), [Field::Price]);
         assert_eq!(warned(LpgDraft { petrol_price_milli: Some(669), ..draft() }), [Field::PetrolPrice]);
@@ -819,6 +864,7 @@ mod validation {
 
     #[test]
     fn petrol_needs_only_the_amount() {
+        let _phone = phone("pl-PL");
         assert_eq!(validate_petrol(now(), Some(3000), None), []);
         assert_eq!(validate_petrol(now(), None, Some(6690))[0].field, Field::Cost);
     }

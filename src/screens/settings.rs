@@ -15,13 +15,15 @@ use crate::ui::parts::*;
 use crate::ui::theme::*;
 
 /// The parts of the dashboard that can be turned off, by the names kept in the database.
-const DASHBOARD_PARTS: [(&str, &str); 5] = [
-    ("delta", "Wynik ostatniego pomiaru"),
-    ("comparison", "Benzyna kontra rzeczywistość"),
-    ("balance", "Bilans"),
-    ("forecast", "Prognoza zwrotu"),
-    ("milestones", "Następny próg oszczędności"),
-];
+fn dashboard_part_names() -> [(&'static str, String); 5] {
+    [
+        ("delta", t!("settings.part_delta")),
+        ("comparison", t!("dashboard.comparison")),
+        ("balance", t!("dashboard.balance")),
+        ("forecast", t!("dashboard.forecast")),
+        ("milestones", t!("settings.part_mark")),
+    ]
+}
 
 /// The fields about the car, the tank and the prices, as they are typed.
 #[derive(Clone, Copy)]
@@ -139,13 +141,13 @@ pub fn settings() -> impl IntoView {
     });
     let save = move || {
         let Some(edited) = edited.get_untracked() else {
-            return store.complain("Popraw pola: czegoś brakuje albo liczba jest spoza zakresu.");
+            return store.complain(t!("common.fix_fields"));
         };
         store.update_settings(
             move |settings| *settings = edited,
             move || {
                 haptic();
-                store.say("Zapisano ustawienia. Wyniki przeliczone.");
+                store.say(t!("settings.saved"));
             },
         );
     };
@@ -153,7 +155,7 @@ pub fn settings() -> impl IntoView {
     let save_bar = ux! {
         View {
             if changed.get() {
-                {action(Kind::Lpg, icons::CHECK, "Zapisz ustawienia", save)
+                {action(Kind::Lpg, icons::CHECK, t!("settings.save"), save)
                     .appear(Appear::Rise)
                     .disappear(Appear::Fade)}
             }
@@ -164,72 +166,72 @@ pub fn settings() -> impl IntoView {
         scroll(
             72,
             ux! { View { gap: 24,
-                {Style::Headline.say("Ustawienia")}
-                {section("Samochód i instalacja", "", ux! {
+                {Style::Headline.say(t!("nav.settings"))}
+                {section(t!("word.car_and_installation"), "", ux! {
                     View {
                         padding: 16,
                         gap: 12,
-                        {text_field("Samochód", form.car, "np. Skoda Octavia", false)}
-                        {number("Koszt instalacji", form.install_cost, "zł", "np. 3600")}
-                        {toggle("Znam datę montażu", "", Switch::new().value(form.knows_date))}
+                        {text_field(t!("word.car"), form.car, t!("start.car_example"), false)}
+                        {number(t!("word.install_cost"), form.install_cost, "zł", "3600")}
+                        {toggle(t!("start.knows_date"), "", Switch::new().value(form.knows_date))}
                         if form.knows_date.get() {
-                            {moment("Data montażu", form.install_date, true)}
+                            {moment(t!("settings.install_date"), form.install_date, true)}
                         }
-                        {number("Spalanie benzyny (punkt odniesienia)", form.reference, "l/100 km", "np. 7,5")
-                            .hint("Zmiana przelicza całą historię. Ceny paliw zapisane przy tankowaniach zostają bez zmian.")}
+                        {number(t!("start.reference"), form.reference, "l/100 km", "7.5")
+                            .hint(t!("settings.reference_hint"))}
                         if let Some((before, after)) = preview.get() {
                             {note(
                                 Tone::Warning,
-                                format!("Po zapisaniu oszczędności zmienią się z {} na {}.", zl(before), zl(after)),
+                                t!("settings.will_change", before: zl(before), after: zl(after)),
                             )}
                         }
                         {pair(
-                            number("Zbiornik LPG", form.tank, "l", "np. 60"),
-                            number("Napełnienie", form.fill_pct, "%", "np. 80%").whole(),
+                            number(t!("start.tank"), form.tank, "l", "60"),
+                            number(t!("start.fill_pct"), form.fill_pct, "%", "80%").whole(),
                         )}
                     }
                 })}
-                {section("Ceny domyślne", "", ux! {
+                {section(t!("settings.prices"), "", ux! {
                     View {
                         padding: 16,
                         gap: 12,
                         {Style::Caption
-                            .say("Podpowiadane w nowym tankowaniu. Aktualizują się same po każdym wpisie. Nie zmieniają historii.")
+                            .say(t!("settings.prices_about"))
                             .color(MUTED)}
                         {pair(
-                            number("LPG", form.lpg_price, "zł/l", "np. 3,19"),
-                            number("Benzyna", form.petrol_price, "zł/l", "np. 6,49"),
+                            number("LPG", form.lpg_price, "zł/l", "3.19"),
+                            number(t!("word.petrol"), form.petrol_price, "zł/l", "6.49"),
                         )}
                     }
                 })}
-                {section("Prognoza", "", padded(12).child(
-                    number("Ostatnie tankowania do prognozy", form.recent, "", "np. 5")
+                {section(t!("settings.forecast"), "", padded(12).child(
+                    number(t!("settings.recent"), form.recent, "", "5")
                         .whole()
-                        .hint("Ile ostatnich pełnych pomiarów bierze prognoza „ostatnie tankowania” (2–50)."),
+                        .hint(t!("settings.recent_hint")),
                 ))}
-                {section("Dane i kopia zapasowa", "", data_and_backup())}
-                {section("Pulpit", "", padded(16).child(dashboard_parts()))}
-                {section("Wygląd", "", padded(12).child(segmented(
+                {section(t!("settings.data"), "", data_and_backup())}
+                {section(t!("nav.dashboard"), "", padded(16).child(dashboard_parts()))}
+                {section(t!("settings.look"), "", padded(12).child(segmented(
                     vec![
-                        Segment::new(ThemeChoice::System, "Systemowy"),
-                        Segment::new(ThemeChoice::Light, "Jasny"),
-                        Segment::new(ThemeChoice::Dark, "Ciemny"),
+                        Segment::new(ThemeChoice::System, t!("settings.look_system")),
+                        Segment::new(ThemeChoice::Light, t!("settings.look_light")),
+                        Segment::new(ThemeChoice::Dark, t!("settings.look_dark")),
                     ],
                     move || store.settings().theme,
                     move |theme| store.update_settings(move |settings| settings.theme = theme, || {}),
                 )))}
-                {section("Jak liczę oszczędności", "", ux! {
+                {section(t!("settings.how"), "", ux! {
                     View {
                         padding: 16,
                         gap: 12,
-                        {Style::Body.say("Dla każdego pomiaru od pełnego do pełnego baku liczę, ile kosztowałaby ta sama trasa na benzynie: dystans ÷ 100 × spalanie benzyny × cena benzyny z dnia tankowania. Od tego odejmuję zapłacone LPG.")}
-                        {Style::Body.say("Każdy zakup benzyny odejmuję w całości w dniu zakupu (model kasowy). Pierwsze tankowanie i odcinki z brakującymi danymi nie wchodzą do pomiarów, żeby nie zgadywać spalania.")}
-                        {Style::Body.say("Zwrot instalacji = oszczędności ÷ koszt instalacji. Pieniądze liczę w groszach i zaokrąglam tylko raz, na końcu.")}
-                        {action(Kind::Tonal, shapes::FLASK, "Symulator cen", open_simulator)}
+                        {Style::Body.say(t!("settings.how_1"))}
+                        {Style::Body.say(t!("settings.how_2"))}
+                        {Style::Body.say(t!("settings.how_3"))}
+                        {action(Kind::Tonal, shapes::FLASK, t!("nav.simulator"), open_simulator)}
                     }
                 })}
-                {section("Bezpieczeństwo", "", padded(12).child(lock::switch()))}
-                {section("O aplikacji", "", about())}
+                {section(t!("settings.security"), "", padded(12).child(lock::switch()))}
+                {section(t!("settings.about"), "", about())}
             } },
         ),
         vec![save_bar.into_view()],
@@ -239,16 +241,16 @@ pub fn settings() -> impl IntoView {
 fn about() -> Vec<Node> {
     let store = use_store();
     let clear = move || {
-        let message = "Znikną wszystkie wpisy, ustawienia i kopia wewnątrz aplikacji. Tego nie da się cofnąć. Najpierw wyeksportuj plik CSV, jeśli dane mogą się jeszcze przydać.";
-        ask("Usunąć wszystkie dane?", message.into(), "Usuń wszystko", move || store.clear());
+        let message = t!("settings.clear_about");
+        ask(t!("settings.clear_ask"), message, t!("settings.clear_all"), move || store.clear());
     };
     let info = app_info();
     lined([
-        fact("Prywatność", "").on_click(open_privacy).into_view(),
-        fact("Zgłoś problem", "").on_click(|| open_url(ISSUES_URL)).into_view(),
-        fact("Licencje", "").on_click(open_licenses).into_view(),
-        fact("Usuń wszystkie dane", "").on_click(clear).into_view(),
-        fact("Wersja", format!("{} ({})", info.version, info.build)).into_view(),
+        fact(t!("nav.privacy"), "").on_click(open_privacy).into_view(),
+        fact(t!("settings.report_problem"), "").on_click(|| open_url(ISSUES_URL)).into_view(),
+        fact(t!("nav.licenses"), "").on_click(open_licenses).into_view(),
+        fact(t!("settings.clear"), "").on_click(clear).into_view(),
+        fact(t!("settings.version"), format!("{} ({})", info.version, info.build)).into_view(),
     ])
 }
 
@@ -258,21 +260,21 @@ fn data_and_backup() -> Vec<Node> {
     let share = move || share_export(&store.peek().data);
     let save = move || {
         save_export(&store.peek().data, move |result| match result {
-            Ok(true) => store.say("Zapisano plik CSV"),
+            Ok(true) => store.say(t!("settings.csv_saved")),
             Ok(false) => {}
             Err(error) => failed(error),
         });
     };
     let report = move || match Report::new(&store.peek(), now()).pdf() {
         Ok(file) => share_file("zwrot-lpg.pdf", "application/pdf", file),
-        Err(error) => store.complain(format!("Nie udało się zrobić raportu: {error}")),
+        Err(error) => store.complain(t!("settings.report_failed", error: error)),
     };
     let choose = move || {
         Folders::pick().then(move |folder| {
             if let Some(folder) = folder {
                 store.update_settings(
                     move |settings| settings.backup_dir_uri = Some(folder.url().into()),
-                    move || store.say("Folder kopii ustawiony"),
+                    move || store.say(t!("settings.folder_set")),
                 );
             }
         });
@@ -281,43 +283,41 @@ fn data_and_backup() -> Vec<Node> {
 
     vec![
         padded(12)
-            .child(Style::Body.say(
-                "Historia jest tylko w tym telefonie. Plik CSV zawiera całość i da się go wczytać z powrotem, a raport PDF jest do czytania i druku.",
-            ))
-            .child(action(Kind::Filled, icons::SHARE, "Eksportuj CSV i udostępnij", share))
-            .child(action(Kind::Tonal, shapes::FOLDER, "Zapisz plik CSV", save))
-            .child(action(Kind::Tonal, shapes::DOCUMENT, "Raport PDF", report))
-            .child(action(Kind::Tonal, shapes::DOWNLOAD, "Importuj z pliku CSV", open_import))
+            .child(Style::Body.say(t!("settings.data_about")))
+            .child(action(Kind::Filled, icons::SHARE, t!("settings.export"), share))
+            .child(action(Kind::Tonal, shapes::FOLDER, t!("settings.save_csv"), save))
+            .child(action(Kind::Tonal, shapes::DOCUMENT, t!("settings.report"), report))
+            .child(action(Kind::Tonal, shapes::DOWNLOAD, t!("settings.import"), open_import))
             .into_view(),
         hairline().into_view(),
         ux! {
             View {
                 padding: 16,
                 gap: 12,
-                {Style::Strong.say("Automatyczna kopia")}
+                {Style::Strong.say(t!("settings.backup"))}
                 {Style::Caption
-                    .say("Po każdej zmianie zapisuję plik lpgtracker-kopia.csv we wskazanym folderze. Przetrwa nawet awarię aplikacji i da się go otworzyć w arkuszu.")
+                    .say(t!("settings.backup_about"))
                     .color(MUTED)}
                 {Style::Body.text().text_with(move || {
-                    if folder.get().is_some() { "Folder kopii wybrany" } else { "Folder kopii nie jest wybrany" }
+                    if folder.get().is_some() { t!("settings.folder_chosen") } else { t!("settings.no_folder") }
                 })}
                 {Style::Caption.text().color(MUTED).text_with(move || match folder.get() {
                     Some(folder) => UserFolder::from_url(folder).name(),
-                    None => "Kopia jest wtedy tylko wewnątrz aplikacji.".into(),
+                    None => t!("settings.inside_only"),
                 })}
                 if let Some(error) = store.backup.get().folder_error {
                     {note(
                         Tone::Error,
-                        format!("Nie udało się zapisać kopii w folderze: {error}. Wybierz folder ponownie."),
+                        t!("settings.backup_failed", error: error),
                     )}
                 }
                 if let Some(at) = store.backup.get().at {
-                    {Style::Caption.say(format!("Ostatnia kopia: {}", fmt_date_time(at))).color(MUTED)}
+                    {Style::Caption.say(t!("settings.last_backup", date: fmt_date_time(at))).color(MUTED)}
                 }
-                {action(Kind::Tonal, shapes::FOLDER, "Wybierz folder kopii", choose)}
-                {action(Kind::Outlined, "", "Zapisz kopię teraz", move || store.back_up_now())}
+                {action(Kind::Tonal, shapes::FOLDER, t!("settings.choose_folder"), choose)}
+                {action(Kind::Outlined, "", t!("settings.back_up_now"), move || store.back_up_now())}
                 if folder.get().is_some() {
-                    {action(Kind::Plain, "", "Wyłącz kopię w folderze", move || {
+                    {action(Kind::Plain, "", t!("settings.folder_off"), move || {
                         store.update_settings(|settings| settings.backup_dir_uri = None, || {});
                     })}
                 }
@@ -329,7 +329,7 @@ fn data_and_backup() -> Vec<Node> {
 
 fn dashboard_parts() -> Vec<Node> {
     let store = use_store();
-    let part = |(id, label): (&'static str, &'static str)| {
+    let part = |(id, label): (&'static str, String)| {
         let shown = move || !store.settings().dashboard_hidden.iter().any(|own| own == id);
         let show = move |wanted: bool| {
             let change = move |settings: &mut Settings| {
@@ -342,5 +342,5 @@ fn dashboard_parts() -> Vec<Node> {
         };
         toggle(label, "", Switch::new().checked_with(shown).on_change(show)).into_view()
     };
-    DASHBOARD_PARTS.into_iter().map(part).collect()
+    dashboard_part_names().into_iter().map(part).collect()
 }

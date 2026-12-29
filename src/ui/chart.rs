@@ -19,7 +19,7 @@ type Format = fn(i64) -> String;
 
 #[derive(Clone)]
 pub struct Series {
-    pub label: &'static str,
+    pub label: String,
     pub color: Color,
     /// Moments, values and the radius of the dot.
     pub points: Vec<(i64, i64, f64)>,
@@ -86,7 +86,7 @@ struct Stop {
     share: f64,
     title: String,
     /// The color, the name and the value of each line.
-    rows: Vec<(Color, &'static str, String)>,
+    rows: Vec<(Color, String, String)>,
 }
 
 /// What `shown` needs to know about a chart.
@@ -146,7 +146,7 @@ fn card(stop: &Stop) -> View {
             .align(Align::Center)
             .child(View::new().width(8).height(8).corner_radius(2).background(*color));
         if !name.is_empty() {
-            row = row.child(Style::Caption.say(*name).color(ON_PYLON_MUTED));
+            row = row.child(Style::Caption.say(name.as_str()).color(ON_PYLON_MUTED));
         }
         card = card.child(row.child(Style::Caption.say(value.as_str()).weight(Weight::Medium).color(ON_PYLON)));
     }
@@ -195,7 +195,7 @@ impl Chart for LineChart {
         let stop = |(moment, ..): &(i64, i64, f64)| {
             let value = |series: &Series| {
                 let point = series.points.iter().find(|point| point.0 == *moment)?;
-                Some((series.color, series.label, (self.y)(point.1)))
+                Some((series.color, series.label.clone(), (self.y)(point.1)))
             };
             let rows = self.series.iter().filter_map(value).collect();
             Stop { share: self.share(*moment), title: (self.x)(*moment), rows }
@@ -289,7 +289,7 @@ impl Chart for BarChart {
         let stop = |(index, bar): (usize, &Bar)| Stop {
             share: self.share(index),
             title: bar.detail.clone(),
-            rows: vec![(bar.color, "", (self.format)(bar.value))],
+            rows: vec![(bar.color, String::new(), (self.format)(bar.value))],
         };
         self.bars.iter().enumerate().map(stop).collect()
     }
@@ -331,7 +331,7 @@ pub fn legend(series: &[Series]) -> Row {
                 align: Align::Center,
                 justify: Justify::SpaceBetween,
                 View { width: 14, height: 3, corner_radius: 1.5, background: series.color }
-                {Style::Caption.say(series.label).color(MUTED)}
+                {Style::Caption.say(series.label.as_str()).color(MUTED)}
             }
         })
     })
@@ -352,7 +352,7 @@ mod tests {
     #[test]
     fn a_chart_of_one_moment_or_of_nothing_has_no_broken_numbers() {
         let mut chart = LineChart {
-            series: vec![Series { label: "LPG", color: Color::Text, points: vec![(5, 7, 4.0)] }],
+            series: vec![Series { label: "LPG".into(), color: Color::Text, points: vec![(5, 7, 4.0)] }],
             y: |v| v.to_string(),
             x: |v| v.to_string(),
             include_zero: false,

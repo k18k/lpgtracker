@@ -32,12 +32,15 @@ fn file(path: &str, content: &str) -> (PathBuf, Vec<u8>) {
 const BACKUP: &str = "backup/lpgtracker-kopia.csv";
 /// What stays when the app is closed.
 struct Saved {
+    /// The language of the phone.
+    locale: &'static str,
     /// The app before, which holds the databases.
     app: Option<Headless>,
     files: Files,
 }
 
 struct Phone {
+    locale: &'static str,
     app: Headless,
     /// The folder of the app, which goes away with it.
     folder: PathBuf,
@@ -51,10 +54,9 @@ struct Phone {
 }
 
 impl Phone {
-    /// A new phone, on which somebody has just registered.
     /// A new phone.
     fn start() -> Phone {
-        Phone::with(Saved { app: None, files: Files::new() })
+        Phone::with(Saved { locale: "pl-PL", app: None, files: Files::new() })
     }
 
     fn with(saved: Saved) -> Phone {
@@ -62,8 +64,8 @@ impl Phone {
     }
 
     /// `prepare` runs before the app gets its first answers.
-    fn prepared(Saved { app: before, files }: Saved, prepare: impl FnOnce(&Phone)) -> Phone {
-        let app = Headless::mount(move || {
+    fn prepared(Saved { locale, app: before, files }: Saved, prepare: impl FnOnce(&Phone)) -> Phone {
+        let app = Headless::mount_in(locale, move || {
             for (path, content) in files {
                 let path = data_dir().unwrap().join(path);
                 fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -72,6 +74,7 @@ impl Phone {
             ux! { App {} }
         });
         let phone = Phone {
+            locale,
             app,
             folder: data_dir().unwrap(),
             answered: Cell::new(0),
@@ -91,7 +94,7 @@ impl Phone {
     fn close(self) -> Saved {
         let inside = |path: PathBuf| path.strip_prefix(&self.folder).unwrap().into();
         let files = files_in(&self.folder).into_iter().map(|(path, content)| (inside(path), content)).collect();
-        Saved { files, app: Some(self.app) }
+        Saved { locale: self.locale, files, app: Some(self.app) }
     }
 
     /// Closes the app and starts it again with what it has saved.
@@ -662,4 +665,82 @@ fn the_report_is_a_pdf() {
     if let Ok(path) = std::env::var("SAVE_REPORT") {
         fs::write(path, bytes).unwrap();
     }
+}
+
+/// Every screen in English, without a word of Polish.
+#[test]
+fn the_app_speaks_english_too() {
+    let english = |phone: &Phone| {
+        phone.healthy();
+        let texts = phone.texts() + &phone.app.labels().join("\n");
+        let polish: Vec<&str> = texts
+            .lines()
+            .filter(|line| line.replace("zł", "").contains(|c| "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ".contains(c)))
+            .collect();
+        assert_eq!(polish, Vec::<&str>::new());
+    };
+    let phone = Phone::with(Saved { locale: "en-GB", app: None, files: Files::new() });
+    english(&phone);
+    phone.tap("Get started");
+    phone.write("e.g. Skoda Octavia", "Estate");
+    phone.write("e.g. 3600", "3600");
+    phone.write("e.g. 7.5", "7.5");
+    english(&phone);
+    phone.tap("Next");
+    phone.write("e.g. 60", "60");
+    phone.write("e.g. 6.49", "6.49");
+    phone.sees("A full tank takes about 48 l.");
+    english(&phone);
+    phone.tap("Next");
+    english(&phone);
+    phone.tap("Done");
+    assert_eq!(phone.app.tabs(), ["Dashboard", "History", "Statistics", "Settings"]);
+    phone.sees("LPG installation 3600 zł");
+    english(&phone);
+    phone.tap("Refuel");
+    phone.tap("Save");
+    phone.sees("Enter how many litres of LPG you filled.");
+    english(&phone);
+
+    let mut data = history();
+    data.settings.car_name = "Estate".into();
+    data.petrol[0].note = String::new();
+    let phone = phone_with(&data);
+    let phone = Phone::with(Saved { locale: "en-GB", ..phone.close() });
+    phone.sees("Saved on fuel");
+    english(&phone);
+    phone.tap("LPG 0003");
+    phone.sees("How this is calculated");
+    english(&phone);
+    phone.open("history");
+    phone.sees("4 entries");
+    english(&phone);
+    phone.tap("Petrol purchase");
+    phone.sees("Cash model");
+    english(&phone);
+    phone.tap("Edit entry");
+    english(&phone);
+    phone.tap("Delete purchase");
+    assert_eq!(phone.app.dialog_buttons(), ["Cancel", "Delete"]);
+    phone.answer(true);
+    phone.sees("3 entries");
+    phone.sees("Petrol purchase deleted");
+    phone.open("stats");
+    phone.sees("2 measurements");
+    english(&phone);
+    phone.tap("Price simulator");
+    phone.sees("After 10,000 km");
+    english(&phone);
+    phone.open("settings");
+    english(&phone);
+    phone.tap("Privacy");
+    english(&phone);
+    phone.app.back();
+    phone.tap("PDF report");
+    if let Ok(path) = std::env::var("SAVE_REPORT") {
+        fs::write(path + ".en.pdf", phone.shared_bytes().1).unwrap();
+    }
+    phone.tap("Import from a CSV file");
+    phone.sees("Choose a CSV file");
+    english(&phone);
 }

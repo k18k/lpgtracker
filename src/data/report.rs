@@ -1,5 +1,6 @@
 //! The report as a PDF: the balance, a chart and every measurement.
 
+use uxide::prelude::{language, t};
 use uxpdf::prelude::*;
 
 use super::store::Snapshot;
@@ -14,7 +15,7 @@ pub struct Report {
     made: String,
     saved: String,
     progress: String,
-    facts: Vec<(&'static str, String)>,
+    facts: Vec<(String, String)>,
     savings: Vec<(String, f64)>,
     fills: Vec<[String; 6]>,
     petrol: Vec<[String; 3]>,
@@ -46,12 +47,12 @@ impl Report {
             saved: zl(totals.net_gr),
             progress: fmt_percent(totals.progress_bp, 1),
             facts: vec![
-                ("Koszt instalacji", zl(totals.install_cost_gr)),
-                ("Bilans inwestycji", zl_signed(totals.balance_gr)),
-                ("Zmierzony dystans", fmt_km(totals.measured_distance_m, 0)),
-                ("Średnie spalanie LPG", totals.consumption_cl100.map_or_else(dash, fmt_consumption)),
-                ("Wydane na LPG", zl(totals.lpg_cash_gr)),
-                ("Dokupiona benzyna", zl(totals.petrol_gr)),
+                (t!("word.install_cost"), zl(totals.install_cost_gr)),
+                (t!("word.balance"), zl_signed(totals.balance_gr)),
+                (t!("word.distance_measured"), fmt_km(totals.measured_distance_m, 0)),
+                (t!("word.average_consumption"), totals.consumption_cl100.map_or_else(dash, fmt_consumption)),
+                (t!("report.spent_lpg"), zl(totals.lpg_cash_gr)),
+                (t!("word.petrol_bought"), zl(totals.petrol_gr)),
             ],
             savings: cumulative_series(&now.ledger)
                 .iter()
@@ -67,20 +68,31 @@ impl Report {
     }
 }
 
-#[pdf(theme = Theme::new(GREEN), title = format!("Zwrot LPG: {}", report.car), language = "pl")]
+#[pdf(theme = Theme::new(GREEN), title = format!("Zwrot LPG: {}", report.car), language = language())]
 fn Savings(report: Report) {
     let has_chart = report.savings.len() > 1;
     let savings = report.savings.clone();
+    let title = t!("report.title", date: report.made);
+    let of_cost = t!("report.of_cost", percent: report.progress);
+    let fill_head = [
+        t!("word.date"),
+        t!("word.distance"),
+        "LPG".into(),
+        t!("word.amount"),
+        t!("word.consumption"),
+        t!("word.saving"),
+    ];
+    let petrol_head = [t!("word.date"), t!("word.petrol"), t!("word.amount")];
     uxpdf! {
         EachPage(page, pages) {
             Text { place: Place::BottomRight, offset_x: -24, font_size: 8, color: Color::MUTED, "{page} / {pages}" }
         }
-        Text { font_size: 9, color: Color::MUTED, "Zwrot LPG · raport z {report.made}" }
+        Text { font_size: 9, color: Color::MUTED, "{title}" }
         Heading { "{report.car}" }
         View { padding: 20, gap: 4, background: GREEN, corner_radius: 12,
-            Text { font_size: 10, color: Color::WHITE, "Oszczędności netto" }
+            Text { font_size: 10, color: Color::WHITE, {t!("stats.net")} }
             Text { font_size: 34, bold: true, color: Color::hex(0xFFDD1F), "{report.saved}" }
-            Text { font_size: 10, color: Color::WHITE, "{report.progress} kosztu instalacji" }
+            Text { font_size: 10, color: Color::WHITE, "{of_cost}" }
         }
         Table { columns: [Column::share(1), Column::fit().end()],
             for (name, value) in &report.facts {
@@ -88,20 +100,20 @@ fn Savings(report: Report) {
             }
         }
         if has_chart {
-            Heading { level: 2, "Oszczędności narastająco, zł" }
-            LineChart { data: savings, height: 140, alt: "Oszczędności po każdym wpisie" }
+            Heading { level: 2, {t!("report.growing")} }
+            LineChart { data: savings, height: 140, alt: t!("report.growing_alt") }
         }
-        Heading { level: 2, "Tankowania LPG" }
+        Heading { level: 2, {t!("word.fills")} }
         Table { columns: [Column::share(1), Column::fit().end(), Column::fit().end(), Column::fit().end(), Column::fit().end(), Column::fit().end()],
-            TableHead { "Data" "Dystans" "LPG" "Kwota" "Spalanie" "Oszczędność" }
+            TableHead { for name in &fill_head { "{name}" } }
             for [date, trip, volume, cost, consumption, saved] in &report.fills {
                 TableRow { "{date}" "{trip}" "{volume}" "{cost}" "{consumption}" "{saved}" }
             }
         }
         if !report.petrol.is_empty() {
-            Heading { level: 2, "Zakupy benzyny" }
+            Heading { level: 2, {t!("word.purchases")} }
             Table { columns: [Column::share(1), Column::fit().end(), Column::fit().end()],
-                TableHead { "Data" "Benzyna" "Kwota" }
+                TableHead { for name in &petrol_head { "{name}" } }
                 for [date, volume, cost] in &report.petrol {
                     TableRow { "{date}" "{volume}" "{cost}" }
                 }

@@ -59,31 +59,31 @@ pub enum Entry {
 }
 
 pub fn open_entry(entry: Entry) {
-    push("Wpis", move || entry::entry(entry));
+    push(t!("nav.entry"), move || entry::entry(entry));
 }
 
 pub fn open_fill(id: String) {
-    push("Tankowanie", move || lpg::fill_details(id));
+    push(t!("nav.fill"), move || lpg::fill_details(id));
 }
 
 pub fn open_petrol(id: String) {
-    push("Zakup benzyny", move || petrol::petrol_details(id));
+    push(t!("nav.petrol"), move || petrol::petrol_details(id));
 }
 
 pub fn open_import() {
-    push("Import danych", import::import);
+    push(t!("nav.import"), import::import);
 }
 
 pub fn open_privacy() {
-    push("Prywatność", about::privacy);
+    push(t!("nav.privacy"), about::privacy);
 }
 
 pub fn open_licenses() {
-    push("Licencje", about::licenses);
+    push(t!("nav.licenses"), about::licenses);
 }
 
 pub fn open_simulator() {
-    push("Symulator cen", simulator::simulator);
+    push(t!("nav.simulator"), simulator::simulator);
 }
 
 /// What the app shows as a whole.
@@ -138,24 +138,24 @@ pub fn App() -> impl IntoView {
                 Tabs {
                     selected: tab,
                     Tab {
-                        title: "Pulpit",
+                        title: t!("nav.dashboard"),
                         icon: shapes::PUMP,
-                        Stack { title: "Pulpit", hide_header: true, {dashboard::dashboard()} }
+                        Stack { title: t!("nav.dashboard"), hide_header: true, {dashboard::dashboard()} }
                     }
                     Tab {
-                        title: "Historia",
+                        title: t!("nav.history"),
                         icon: icons::LIST,
-                        Stack { title: "Historia", hide_header: true, {history::history()} }
+                        Stack { title: t!("nav.history"), hide_header: true, {history::history()} }
                     }
                     Tab {
-                        title: "Statystyki",
+                        title: t!("nav.stats"),
                         icon: shapes::CHART,
-                        Stack { title: "Statystyki", hide_header: true, {stats::stats()} }
+                        Stack { title: t!("nav.stats"), hide_header: true, {stats::stats()} }
                     }
                     Tab {
-                        title: "Ustawienia",
+                        title: t!("nav.settings"),
                         icon: icons::SETTINGS,
-                        Stack { title: "Ustawienia", hide_header: true, {settings::settings()} }
+                        Stack { title: t!("nav.settings"), hide_header: true, {settings::settings()} }
                     }
                 }
             }

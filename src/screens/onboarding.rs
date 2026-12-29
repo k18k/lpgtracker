@@ -3,6 +3,7 @@ use uxide::prelude::*;
 
 use super::open_import;
 use super::settings::SettingsForm;
+use crate::domain::format::{fmt_scaled, zl};
 use crate::domain::money::parse_decimal;
 use crate::domain::time::now;
 use crate::domain::types::{LpgFill, Settings};
@@ -49,7 +50,7 @@ pub fn onboarding() -> impl IntoView {
     };
     let next = move || {
         if !ready.get_untracked() {
-            store.complain("Popraw pola: czegoś brakuje albo liczba jest spoza zakresu.");
+            store.complain(t!("common.fix_fields"));
         } else if step.get_untracked() < 3 {
             step.update(|step| *step += 1);
         } else {
@@ -77,12 +78,12 @@ pub fn onboarding() -> impl IntoView {
                     padding: 16,
                     gap: 4,
                     match step.get() {
-                        0 => { {action(Kind::Lpg, "", "Zaczynamy", next)} }
-                        3 => { {action(Kind::Lpg, icons::CHECK, "Gotowe", next)} }
-                        _ => { {action(Kind::Lpg, "", "Dalej", next).opacity_with(move || if ready.get() { 1.0 } else { 0.45 })} }
+                        0 => { {action(Kind::Lpg, "", t!("start.begin"), next)} }
+                        3 => { {action(Kind::Lpg, icons::CHECK, t!("start.done"), next)} }
+                        _ => { {action(Kind::Lpg, "", t!("start.next"), next).opacity_with(move || if ready.get() { 1.0 } else { 0.45 })} }
                     }
                     if step.get() > 0 {
-                        {action(Kind::Plain, "", "Wstecz", move || step.update(|step| *step -= 1))}
+                        {action(Kind::Plain, "", t!("common.back"), move || step.update(|step| *step -= 1))}
                     }
                 }
             }
@@ -105,7 +106,7 @@ fn full_tank(settings: &Settings) -> LpgFill {
         full: true,
         restart: false,
         odometer_km: None,
-        note: "Start ewidencji z pełnym zbiornikiem".into(),
+        note: t!("start.full_note"),
         created_at: now,
         updated_at: now,
     }
@@ -115,22 +116,24 @@ fn screen() -> View {
     View::new().gap(20).appear(Appear::Rise)
 }
 
+/// The saving on the picture of the welcome screen.
+const EXAMPLE_GR: i64 = 128_640;
+
 fn welcome() -> View {
-    const PROMISES: [&str; 4] = [
-        "Ile naprawdę oszczędzasz na LPG, po odjęciu każdej dokupionej benzyny.",
-        "Ile z instalacji już się zwróciło i ile kilometrów jeszcze zostało.",
-        "Spalanie liczone uczciwie: od pełnego do pełnego baku.",
-        "Bez konta, reklam i internetu. Dane zostają w Twoim telefonie.",
-    ];
-    let example =
-        || Figure { label: "Przykład: 1286,40 zł".into(), text: "1286,40".into(), unit: "zł", color: ON_PYLON };
-    let promises = PROMISES.iter().fold(View::new().gap(12), |list, promise| {
+    let promises = [t!("start.promise_1"), t!("start.promise_2"), t!("start.promise_3"), t!("start.promise_4")];
+    let example = || Figure {
+        label: t!("start.example", value: zl(EXAMPLE_GR)),
+        text: fmt_scaled(EXAMPLE_GR, 2, 2),
+        unit: "zł",
+        color: ON_PYLON,
+    };
+    let promises = promises.into_iter().fold(View::new().gap(12), |list, promise| {
         list.child(
             Row::new()
                 .gap(12)
                 .align(Align::Start)
                 .child(View::new().width(6).height(20).corner_radius(1.5).background(LPG))
-                .child(Style::Body.say(*promise).grow(1)),
+                .child(Style::Body.say(promise).grow(1)),
         )
     });
     screen()
@@ -143,11 +146,11 @@ fn welcome() -> View {
         )
         .child(pylon(
             panel()
-                .child(Style::Label.say("Tak będzie wyglądać Twoja oszczędność").color(ON_PYLON_MUTED))
+                .child(Style::Label.say(t!("start.will_look")).color(ON_PYLON_MUTED))
                 .child(figure(68.0, example))
                 .child(space(8))
-                .child(dial(|| 0.36, || "Przykład: 36% zwrotu".into()))
-                .child(Style::Caption.say("przykład, nie Twoje dane").color(ON_PYLON_MUTED)),
+                .child(dial(|| 0.36, || t!("start.example_progress")))
+                .child(Style::Caption.say(t!("start.not_yours")).color(ON_PYLON_MUTED)),
         ))
         .child(promises)
 }
@@ -155,55 +158,45 @@ fn welcome() -> View {
 fn car(form: SettingsForm) -> View {
     let date = Node::when(
         move || form.knows_date.get(),
-        move || vec![moment("Data montażu instalacji", form.install_date, true).into_view()],
+        move || vec![moment(t!("start.installed_at"), form.install_date, true).into_view()],
         Vec::new,
     );
     screen()
-        .child(Style::Headline.say("Samochód i instalacja"))
-        .child(text_field("Samochód", form.car, "np. Skoda Octavia", false))
-        .child(
-            number("Koszt instalacji LPG", form.install_cost, "zł", "np. 3600").hint("Kwota, która ma się zwrócić."),
-        )
-        .child(number("Spalanie benzyny (punkt odniesienia)", form.reference, "l/100 km", "np. 7,5").hint(
-            "Ile spalałby samochód na samej benzynie. Na tej podstawie liczę, ile kosztowałaby jazda bez LPG. Zmienisz to w każdej chwili, a historia się przeliczy.",
-        ))
-        .child(toggle("Znam datę montażu", "", Switch::new().value(form.knows_date)))
+        .child(Style::Headline.say(t!("word.car_and_installation")))
+        .child(text_field(t!("word.car"), form.car, t!("start.car_example"), false))
+        .child(number(t!("start.lpg_install_cost"), form.install_cost, "zł", "3600").hint(t!("start.cost_hint")))
+        .child(number(t!("start.reference"), form.reference, "l/100 km", "7.5").hint(t!("start.reference_hint")))
+        .child(toggle(t!("start.knows_date"), "", Switch::new().value(form.knows_date)))
         .child(date)
 }
 
 fn prices(form: SettingsForm) -> View {
     let capacity = move || {
-        let text =
-            "Służy tylko do ostrzeżeń przy podejrzanych wpisach, np. gdy litrów jest więcej niż mieści zbiornik.";
         let usable = parse_decimal(&form.tank.get(), 3).zip(form.fill_pct.get().trim().parse::<i64>().ok());
         match usable.filter(|(ml, pct)| *ml > 0 && (1..=100).contains(pct)) {
-            Some((ml, pct)) => format!("{text} Do pełna wejdzie ok. {} l.", (ml * pct / 100 + 500) / 1000),
-            None => text.into(),
+            Some((ml, pct)) => t!("start.capacity_litres", litres: (ml * pct / 100 + 500) / 1000),
+            None => t!("start.capacity"),
         }
     };
     let priced = |fuel: Fuel, field: NumberField| {
         View::new().gap(8).child(Row::new().child(fuel_tab(fuel)).child(stretch())).child(field)
     };
     screen()
-        .child(Style::Headline.say("Ceny i zbiornik"))
-        .child(
-            Style::Body
-                .say("Ceny zapamiętam jako domyślne przy kolejnych tankowaniach. Zmiana ceny nigdy nie zmienia tankowań już zapisanych.")
-                .color(MUTED),
-        )
+        .child(Style::Headline.say(t!("start.prices")))
+        .child(Style::Body.say(t!("start.prices_about")).color(MUTED))
         .child(pair(
-            priced(Fuel::Lpg, number("Cena LPG", form.lpg_price, "zł/l", "np. 3,19")),
-            priced(Fuel::Petrol, number("Cena benzyny", form.petrol_price, "zł/l", "np. 6,49")),
+            priced(Fuel::Lpg, number(t!("word.lpg_price"), form.lpg_price, "zł/l", "3.19")),
+            priced(Fuel::Petrol, number(t!("word.petrol_price"), form.petrol_price, "zł/l", "6.49")),
         ))
         .child(pair(
-            number("Zbiornik LPG", form.tank, "l", "np. 60"),
-            number("Napełnienie", form.fill_pct, "%", "np. 80%").whole(),
+            number(t!("start.tank"), form.tank, "l", "60"),
+            number(t!("start.fill_pct"), form.fill_pct, "%", "80%").whole(),
         ))
         .child(Style::Caption.text().color(MUTED).text_with(capacity))
 }
 
 fn choose_start(start: Signal<Start>) -> View {
-    let option = |value: Start, path: &str, title: &str, sub: &str| {
+    let option = |value: Start, path: &str, title: String, sub: String| {
         let selected = move || start.get() == value;
         let picture = View::new()
             .width(40)
@@ -232,23 +225,8 @@ fn choose_start(start: Signal<Start>) -> View {
             })
     };
     screen()
-        .child(Style::Headline.say("Od czego zaczynamy?"))
-        .child(option(
-            Start::FullNow,
-            shapes::TANK,
-            "Mam teraz pełny zbiornik LPG",
-            "Zaczynam pomiar od teraz. Wyzeruj licznik podróży, a przy następnym pełnym tankowaniu wpiszesz dystans.",
-        ))
-        .child(option(
-            Start::NextFill,
-            shapes::PUMP,
-            "Zacznę przy najbliższym tankowaniu",
-            "Pierwsze pełne tankowanie rozpocznie pomiar. Nie liczy się jeszcze do spalania.",
-        ))
-        .child(option(
-            Start::Import,
-            shapes::DOWNLOAD,
-            "Mam już historię w pliku CSV",
-            "Wczytam eksport ze starej wersji aplikacji albo z innego telefonu.",
-        ))
+        .child(Style::Headline.say(t!("start.where")))
+        .child(option(Start::FullNow, shapes::TANK, t!("start.full_now"), t!("start.full_now_about")))
+        .child(option(Start::NextFill, shapes::PUMP, t!("start.next_fill"), t!("start.next_fill_about")))
+        .child(option(Start::Import, shapes::DOWNLOAD, t!("start.from_file"), t!("start.from_file_about")))
 }

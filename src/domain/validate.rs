@@ -2,6 +2,8 @@
 
 use std::hash::BuildHasher;
 
+use uxide::prelude::t;
+
 use super::ledger::consumption_cl100;
 use super::time::{MINUTE, now};
 use super::types::Settings;
@@ -23,16 +25,13 @@ pub struct Issue {
     pub error: bool,
 }
 
-fn error(field: Field, message: &str) -> Issue {
-    Issue { field, message: message.into(), error: true }
+fn error(field: Field, message: String) -> Issue {
+    Issue { field, message, error: true }
 }
 
-fn warning(field: Field, message: &str) -> Issue {
-    Issue { field, message: message.into(), error: false }
+fn warning(field: Field, message: String) -> Issue {
+    Issue { field, message, error: false }
 }
-
-const ODD_PETROL_PRICE: &str = "Nietypowa cena benzyny. Sprawdź przecinek.";
-const IN_FUTURE: &str = "Data jest w przyszłości.";
 
 fn missing(value: Option<i64>) -> bool {
     value.is_none_or(|value| value <= 0)
@@ -61,36 +60,32 @@ pub fn validate_lpg(d: &LpgDraft, settings: &Settings) -> Vec<Issue> {
     let mut issues = Vec::new();
     let measures = !d.is_first && !d.restart;
     if missing(d.volume_ml) {
-        issues.push(error(Field::Volume, "Podaj liczbę zatankowanych litrów LPG."));
+        issues.push(error(Field::Volume, t!("check.volume")));
     }
     if missing(d.cost_gr) {
-        issues.push(error(Field::Cost, "Podaj cenę za litr albo kwotę tankowania."));
+        issues.push(error(Field::Cost, t!("check.cost")));
     }
     if missing(d.petrol_price_milli) {
-        issues.push(error(Field::PetrolPrice, "Podaj aktualną cenę benzyny, bez niej nie policzę oszczędności."));
+        issues.push(error(Field::PetrolPrice, t!("check.petrol_price")));
     }
     if measures && missing(d.trip_m) {
-        let message = "Podaj dystans z licznika podróży albo zaznacz, że pomiar zaczyna się od nowa.";
+        let message = t!("check.trip");
         issues.push(error(Field::Trip, message));
     }
     if d.at > now() + 5 * MINUTE {
-        issues.push(warning(Field::At, IN_FUTURE));
+        issues.push(warning(Field::At, t!("check.in_future")));
     }
     if odd_price(d.price_milli, 1500..=6000) {
-        issues.push(warning(Field::Price, "Nietypowa cena LPG. Sprawdź przecinek."));
+        issues.push(warning(Field::Price, t!("check.odd_lpg_price")));
     }
     if odd_price(d.petrol_price_milli, 3500..=12_000) {
-        issues.push(warning(Field::PetrolPrice, ODD_PETROL_PRICE));
+        issues.push(warning(Field::PetrolPrice, t!("check.odd_petrol_price")));
     }
     if let (Some(volume), Some(capacity)) = (d.volume_ml, settings.tank_capacity_ml.filter(|ml| *ml > 0)) {
         let usable = capacity * settings.tank_fill_pct / 100;
         if volume * 100 > usable * 108 {
-            let message = format!(
-                "To więcej, niż mieści zbiornik (ok. {} l przy {}%).",
-                (usable + 500) / 1000,
-                settings.tank_fill_pct
-            );
-            issues.push(warning(Field::Volume, &message));
+            let message = t!("check.too_much", litres: (usable + 500) / 1000, percent: settings.tank_fill_pct);
+            issues.push(warning(Field::Volume, message));
         }
     }
     if let (Some(trip), Some(volume)) = (d.trip_m, d.volume_ml)
@@ -100,10 +95,9 @@ pub fn validate_lpg(d: &LpgDraft, settings: &Settings) -> Vec<Issue> {
         && trip >= 20_000
     {
         match consumption_cl100(volume, trip) {
-            ..400 => issues
-                .push(warning(Field::Trip, "Wychodzi bardzo niskie spalanie. Czy poprzednie tankowanie było wpisane?")),
+            ..400 => issues.push(warning(Field::Trip, t!("check.low"))),
             2501.. => {
-                issues.push(warning(Field::Trip, "Wychodzi bardzo wysokie spalanie. Sprawdź dystans."));
+                issues.push(warning(Field::Trip, t!("check.high")));
             }
             _ => {}
         }
@@ -114,13 +108,13 @@ pub fn validate_lpg(d: &LpgDraft, settings: &Settings) -> Vec<Issue> {
 pub fn validate_petrol(at: i64, cost_gr: Option<i64>, price_milli: Option<i64>) -> Vec<Issue> {
     let mut issues = Vec::new();
     if missing(cost_gr) {
-        issues.push(error(Field::Cost, "Podaj kwotę zakupu."));
+        issues.push(error(Field::Cost, t!("check.purchase")));
     }
     if at > now() + 5 * MINUTE {
-        issues.push(warning(Field::At, IN_FUTURE));
+        issues.push(warning(Field::At, t!("check.in_future")));
     }
     if odd_price(price_milli, 3500..=12_000) {
-        issues.push(warning(Field::Price, ODD_PETROL_PRICE));
+        issues.push(warning(Field::Price, t!("check.odd_petrol_price")));
     }
     issues
 }

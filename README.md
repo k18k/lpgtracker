@@ -1,7 +1,7 @@
 # Zwrot LPG
 
 Aplikacja, która liczy, ile naprawdę oszczędza instalacja LPG w samochodzie i kiedy się zwróci.
-Działa bez internetu i bez konta, a dane zostają w telefonie. Co i dlaczego: [PRODUCT.md](PRODUCT.md).
+Działa bez internetu i bez konta, a dane zostają w telefonie. Jest po polsku i po angielsku, zależnie od języka telefonu. Co i dlaczego: [PRODUCT.md](PRODUCT.md).
 
 Napisana w Ruście z [Uxide](https://github.com/k18k/uxide), z natywnymi widokami na iOS i Androidzie.
 
@@ -31,10 +31,11 @@ rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-and
 | [src/domain](src/domain) | Obliczenia: pomiary od pełna do pełna, prognoza, statystyki, CSV |
 | [src/data](src/data) | Baza, kopie zapasowe, raport PDF i stan wspólny dla ekranów |
 | [src/ui](src/ui), [src/screens](src/screens) | Wygląd i ekrany |
+| [texts](texts) | Wszystkie teksty po polsku i angielsku; brak tłumaczenia to błąd kompilacji |
 | [ios](ios), [android](android) | To, czego Uxide jeszcze nie ma: tocząca się liczba i blokada kodem telefonu |
 | [uxide.toml](uxide.toml) | Nazwa, identyfikator, ikona, fonty |
 | [docs/sklep](docs/sklep) | Teksty, grafiki i kroki wydania w Google Play i App Store |
-| [docs/PRIVACY.md](docs/PRIVACY.md) | Polityka prywatności |
+| [docs/PRIVACY.md](docs/PRIVACY.md), [docs/PRIVACY.en.md](docs/PRIVACY.en.md) | Polityka prywatności |
 | [docs/CSV_FORMAT.md](docs/CSV_FORMAT.md) | Format eksportu i kopii zapasowej |
 
 Projekty Xcode i Gradle powstają same w `target/uxide/`; nie ma sensu ich edytować.

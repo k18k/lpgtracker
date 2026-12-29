@@ -5,7 +5,7 @@ use uxide::prelude::*;
 
 use super::parts::icon;
 use super::theme::*;
-use crate::domain::format::{fmt_date, fmt_time};
+use crate::domain::format::{decimal_mark, fmt_date, fmt_time};
 use crate::domain::time::{local, moment as moment_of};
 use crate::domain::validate::{Field, Issue};
 
@@ -31,25 +31,21 @@ fn boxed(input: TextInput, unit: &str) -> Row {
 pub struct NumberField {
     label: String,
     value: Signal<String>,
-    example: &'static str,
+    example: String,
     unit: &'static str,
-    hint: &'static str,
+    hint: String,
     whole: bool,
     autofocus: bool,
 }
 
-/// `example` is shown in the empty field.
-pub fn number(
-    label: impl Into<String>,
-    value: Signal<String>,
-    unit: &'static str,
-    example: &'static str,
-) -> NumberField {
-    NumberField { label: label.into(), value, example, unit, hint: "", whole: false, autofocus: false }
+/// `example`, with a decimal point, is shown in the empty field.
+pub fn number(label: impl Into<String>, value: Signal<String>, unit: &'static str, example: &str) -> NumberField {
+    let example = t!("common.example", value: example.replace('.', decimal_mark()));
+    NumberField { label: label.into(), value, example, unit, hint: String::new(), whole: false, autofocus: false }
 }
 
 impl NumberField {
-    pub fn hint(mut self, hint: &'static str) -> Self {
+    pub fn hint(mut self, hint: String) -> Self {
         self.hint = hint;
         self
     }
@@ -66,14 +62,14 @@ impl NumberField {
 
     /// Shows what is wrong with `field` in place of the hint.
     pub fn issues(self, field: Field, issues: impl Fn() -> Vec<Issue> + 'static) -> View {
-        let hint = self.hint;
+        let hint = self.hint.clone();
         self.build().child(uxide::Node::switch(
             move || issues().into_iter().find(|issue| issue.field == field),
             move |issue| {
                 let text = match issue {
                     Some(issue) => Style::Caption.say(issue.message).color(if issue.error { LOSS } else { LPG_INK }),
                     None if hint.is_empty() => return Vec::new(),
-                    None => Style::Caption.say(hint).color(MUTED),
+                    None => Style::Caption.say(hint.as_str()).color(MUTED),
                 };
                 vec![text.into_view()]
             },
@@ -100,7 +96,7 @@ impl NumberField {
 
 impl IntoView for NumberField {
     fn into_view(self) -> uxide::Node {
-        let hint = self.hint;
+        let hint = self.hint.clone();
         let field = self.build();
         let field = if hint.is_empty() { field } else { field.child(Style::Caption.say(hint).color(MUTED)) };
         field.into_view()
@@ -108,16 +104,22 @@ impl IntoView for NumberField {
 }
 
 /// A field with its label above it.
-pub fn labeled(label: &str, input: TextInput) -> View {
-    View::new().gap(6).child(Style::Label.say(label).color(MUTED)).child(boxed(input.label(label), ""))
+pub fn labeled(label: impl Into<String>, input: TextInput) -> View {
+    let label = label.into();
+    View::new().gap(6).child(Style::Label.say(label.as_str()).color(MUTED)).child(boxed(input.label(label), ""))
 }
 
-pub fn text_field(label: &str, value: Signal<String>, example: &str, multiline: bool) -> View {
-    labeled(label, TextInput::new().value(value).placeholder(example).multiline(multiline))
+pub fn text_field(
+    label: impl Into<String>,
+    value: Signal<String>,
+    example: impl Into<String>,
+    multiline: bool,
+) -> View {
+    labeled(label, TextInput::new().value(value).placeholder(example.into()).multiline(multiline))
 }
 
 /// A date and, unless `date_only`, an hour; tapping one opens the system's picker.
-pub fn moment(label: &str, at: Signal<i64>, date_only: bool) -> View {
+pub fn moment(label: impl Into<String>, at: Signal<i64>, date_only: bool) -> View {
     let part = move |path: &str, time: bool, show: fn(i64) -> String| {
         Row::new()
             .grow(1)
@@ -154,8 +156,9 @@ pub fn moment(label: &str, at: Signal<i64>, date_only: bool) -> View {
 }
 
 /// A row for `switch` that says what it is for.
-pub fn toggle(label: &str, sub: &str, switch: Switch) -> Row {
-    let mut about = View::new().grow(1).gap(2).child(Style::Strong.say(label));
+pub fn toggle(label: impl Into<String>, sub: impl Into<String>, switch: Switch) -> Row {
+    let (label, sub) = (label.into(), sub.into());
+    let mut about = View::new().grow(1).gap(2).child(Style::Strong.say(label.as_str()));
     if !sub.is_empty() {
         about = about.child(Style::Caption.say(sub).color(MUTED));
     }

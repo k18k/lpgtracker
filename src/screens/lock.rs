@@ -11,7 +11,6 @@ use crate::ui::theme::*;
 
 /// Whoever is back so soon, as from choosing a file, does not have to unlock again.
 const PATIENCE: i64 = MINUTE;
-const REASON: &str = "Odblokuj Zwrot LPG";
 
 fn wants_lock(store: Store) -> bool {
     store.peek().data.settings.locks
@@ -40,7 +39,7 @@ pub fn install(store: Store) {
     let unlock = move || {
         spawn(async move {
             // A phone without a code any more cannot ask, and must not keep the data.
-            if !Device::knows_owner().await || Device::unlock(REASON).await {
+            if !Device::knows_owner().await || Device::unlock(t!("lock.reason")).await {
                 locked.set(false);
             }
         });
@@ -63,13 +62,13 @@ fn closed(unlock: impl Fn() + Copy + 'static) -> impl IntoView {
             justify: Justify::Center,
             background: Color::Background,
             Row { justify: Justify::Center, {icon(shapes::LOCK, 48, LPG_INK)} }
-            {Style::Headline.say("Zwrot LPG jest zablokowany").align(Align::Center)}
+            {Style::Headline.say(t!("lock.locked")).align(Align::Center)}
             {Style::Body
-                .say("Użyj twarzy, odcisku palca albo kodu telefonu.")
+                .say(t!("lock.how"))
                 .color(MUTED)
                 .align(Align::Center)}
             {space(8)}
-            {action(Kind::Lpg, "", "Odblokuj", unlock)}
+            {action(Kind::Lpg, "", t!("lock.unlock"), unlock)}
         }
     }
 }
@@ -85,13 +84,13 @@ pub fn switch() -> Row {
         // Whoever turns it on has to be able to open it.
         spawn(async move {
             if !Device::knows_owner().await {
-                store.complain("Najpierw ustaw blokadę ekranu w ustawieniach telefonu.");
-            } else if Device::unlock(REASON).await {
+                store.complain(t!("lock.no_code"));
+            } else if Device::unlock(t!("lock.reason")).await {
                 save(true);
             }
         });
     };
-    let about = "Otwieranie aplikacji twarzą, odciskiem palca albo kodem telefonu.";
+    let about = t!("lock.about");
     let switch = Switch::new().checked_with(move || store.settings().locks).on_change(change);
-    toggle("Blokada aplikacji", about, switch)
+    toggle(t!("lock.switch"), about, switch)
 }

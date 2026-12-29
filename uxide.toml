@@ -8,8 +8,8 @@ icon = "assets/images/icon.png"
 platforms = ["ios", "android"]
 scheme = "lpgtracker3"
 orientation = "portrait"
-# Dates and system buttons follow the language of the app.
-languages = ["pl"]
+# The texts are in texts/. Phones in other languages get the first one.
+languages = ["en", "pl"]
 
 [[font]]
 family = "Barlow"
@@ -41,12 +41,16 @@ background = "#0a3a2a"
 dark_background = "#0a3a2a"
 size = 135
 
+[ios]
+team = "3D73RLN8PM"
+
 [ios.build_settings]
 # Only for iPhones: the App Store would ask for pictures of an iPad too.
 TARGETED_DEVICE_FAMILY = "1"
 
 [ios.info]
-NSFaceIDUsageDescription = "Odblokowuje aplikację, jeśli włączysz blokadę."
+# Uxide takes one text for all languages.
+NSFaceIDUsageDescription = "Unlocks the app if you turn on the lock. / Odblokowuje aplikację, jeśli włączysz blokadę."
 ITSAppUsesNonExemptEncryption = false
 
 [android]

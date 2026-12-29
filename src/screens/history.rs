@@ -72,8 +72,7 @@ pub fn history() -> impl IntoView {
     let summary = move || {
         let now = store.get();
         let (shown, total) = (items(&now.ledger, view.get()).len(), now.data.entries());
-        let word = plural(total, "wpis", "wpisy", "wpisów");
-        if shown == total { format!("{total} {word}") } else { format!("{shown} z {total} wpisów") }
+        if shown == total { t!("common.entries", count: total) } else { t!("history.some", shown: shown, count: total) }
     };
 
     page(
@@ -85,7 +84,7 @@ pub fn history() -> impl IntoView {
                     align: Align::Center,
                     View {
                         grow: 1,
-                        {Style::Headline.say("Historia")}
+                        {Style::Headline.say(t!("nav.history"))}
                         {Style::Caption.text().color(MUTED).text_with(summary)}
                     }
                     View {
@@ -95,20 +94,19 @@ pub fn history() -> impl IntoView {
                             newest_first.update(|newest| *newest = !*newest);
                         },
                         {Style::Label.text().color(LPG_INK).text_with(move || {
-                            if newest_first.get() { "Od najnowszych" } else { "Od najstarszych" }
+                            if newest_first.get() { t!("history.newest") } else { t!("history.oldest") }
                         })}
                     }
                 }
                 View {
                     gap: 12,
-                    {chips(&[(Filter::All, "Wszystko"), (Filter::Lpg, "LPG"), (Filter::Petrol, "Benzyna")], filter)}
+                    {chips([(Filter::All, t!("history.all")), (Filter::Lpg, "LPG".into()), (Filter::Petrol, t!("word.petrol"))], filter)}
                     {chips(
-                        &[Preset::All, Preset::Days30, Preset::Days90, Preset::Year, Preset::Custom]
-                            .map(|preset| (preset, preset.label())),
+                        [Preset::All, Preset::Days30, Preset::Days90, Preset::Year, Preset::Custom].map(|preset| (preset, preset.label())),
                         range,
                     )}
                     if range.get() == Preset::Custom {
-                        {pair(moment("Od", from, true), moment("Do", to, true))}
+                        {pair(moment(t!("common.from"), from, true), moment(t!("common.to"), to, true))}
                     }
                 }
                 match (store.get(), view.get()) {
@@ -151,7 +149,7 @@ fn months(now: &Snapshot, view: Selection, limit: Signal<usize>) -> Vec<Node> {
         // Whole months, so that their sums are true.
         if shown >= view.limit {
             let more = move || limit.update(|limit| *limit += PORTION);
-            let label = if view.newest_first { "Pokaż starsze wpisy" } else { "Pokaż nowsze wpisy" };
+            let label = if view.newest_first { t!("history.older") } else { t!("history.newer") };
             cards.push(action(Kind::Tonal, "", label, more).into_view());
             break;
         }
@@ -162,19 +160,16 @@ fn months(now: &Snapshot, view: Selection, limit: Signal<usize>) -> Vec<Node> {
             Item::Petrol(purchase, number) => petrol_row(purchase, *number),
         });
         let title = fmt_month_long(group[0].at());
-        cards.push(section(&title, &format!("wydano {}", zl_round(spent)), lined(rows)).into_view());
+        cards.push(section(title, t!("history.spent", amount: zl_round(spent)), lined(rows)).into_view());
     }
     cards
 }
 
 fn nothing(at_all: bool) -> Node {
     let (title, text) = if at_all {
-        (
-            "Jeszcze nic tu nie ma",
-            "Każde tankowanie LPG i każdy zakup benzyny pojawi się tutaj, pogrupowany po miesiącach.",
-        )
+        (t!("history.empty"), t!("history.empty_about"))
     } else {
-        ("Brak wpisów w tym widoku", "Zmień filtr albo zakres dat, żeby zobaczyć więcej.")
+        (t!("history.none"), t!("history.none_about"))
     };
     let mut card = View::new()
         .padding(24)
@@ -184,7 +179,7 @@ fn nothing(at_all: bool) -> Node {
         .child(Style::Title.say(title))
         .child(Style::Body.say(text).color(MUTED));
     if at_all {
-        card = card.child(action(Kind::Lpg, icons::PLUS, "Dodaj pierwsze tankowanie", || open_entry(Entry::New)));
+        card = card.child(action(Kind::Lpg, icons::PLUS, t!("history.add_first"), || open_entry(Entry::New)));
     }
     card.into_view()
 }
@@ -219,9 +214,9 @@ fn fill_row(ledger: &Ledger, fill: &LpgFill) -> Node {
     let info = &ledger.fill_info[&fill.id];
     let interval = ledger.interval(&fill.id).filter(|_| info.role == FillRole::Closing);
     let about = if fill.is_marker() {
-        "Start z pełnym zbiornikiem".to_string()
+        t!("word.marker")
     } else {
-        let result = interval.map_or(role(info.role).into(), |i| fmt_consumption(i.consumption_cl100));
+        let result = interval.map_or(role(info.role), |i| fmt_consumption(i.consumption_cl100));
         let distance = fill.trip_m.map(|m| fmt_km(m, 0));
         distance.into_iter().chain([fmt_litres(fill.volume_ml), result]).collect::<Vec<_>>().join(" · ")
     };
@@ -236,7 +231,7 @@ fn fill_row(ledger: &Ledger, fill: &LpgFill) -> Node {
 }
 
 fn petrol_row(purchase: &PetrolPurchase, number: usize) -> Node {
-    let about = purchase.volume_ml.map_or("Zakup benzyny".into(), fmt_litres);
+    let about = purchase.volume_ml.map_or(t!("nav.petrol"), fmt_litres);
     let amounts = View::new().child(Style::FigureS.say(zl(-purchase.cost_gr)).color(LOSS));
     let id = purchase.id.clone();
     row(Fuel::Petrol, number, purchase.at, about, &purchase.note, amounts)

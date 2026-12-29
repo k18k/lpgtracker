@@ -1,53 +1,55 @@
 //! Words for what the domain only names.
 
+use uxide::prelude::t;
+
 use crate::domain::forecast::Confidence;
-use crate::domain::format::{fmt_scaled, plural};
+use crate::domain::format::fmt_scaled;
 use crate::domain::ledger::{DiscardReason, FillRole};
 
-pub fn confidence(confidence: Confidence) -> &'static str {
+pub fn confidence(confidence: Confidence) -> String {
     match confidence {
-        Confidence::None => "brak danych",
-        Confidence::Low => "mało danych",
-        Confidence::Medium => "umiarkowana pewność",
-        Confidence::High => "stabilne dane",
+        Confidence::None => t!("common.no_data"),
+        Confidence::Low => t!("confidence.low"),
+        Confidence::Medium => t!("confidence.medium"),
+        Confidence::High => t!("confidence.high"),
     }
 }
 
-pub fn role(role: FillRole) -> &'static str {
+pub fn role(role: FillRole) -> String {
     match role {
-        FillRole::Anchor => "Start pomiaru",
-        FillRole::Closing => "Pełne, zamyka pomiar",
-        FillRole::Partial => "Częściowe",
-        FillRole::Open => "W toku",
-        FillRole::Discarded => "Poza pomiarem",
-        FillRole::Unanchored => "Przed pierwszym pełnym",
+        FillRole::Anchor => t!("role.anchor"),
+        FillRole::Closing => t!("role.closing"),
+        FillRole::Partial => t!("role.partial"),
+        FillRole::Open => t!("role.open"),
+        FillRole::Discarded => t!("role.discarded"),
+        FillRole::Unanchored => t!("role.unanchored"),
     }
 }
 
-pub fn explain_role(role: FillRole) -> &'static str {
+pub fn explain_role(role: FillRole) -> String {
     match role {
         FillRole::Anchor => {
-            "Od tego pełnego baku liczy się następny pomiar. Paliwo z tego tankowania zostaje w zbiorniku, więc jego koszt nie wchodzi do bilansu oszczędności."
+            t!("role.anchor_about")
         }
         FillRole::Closing => {
-            "Pełne tankowanie zamyka pomiar od poprzedniego pełnego baku. Ilość LPG z tego (i ewentualnych częściowych) tankowań to dokładnie to, co samochód spalił na tym dystansie."
+            t!("role.closing_about")
         }
         FillRole::Partial => {
-            "Tankowanie niepełne. Jego litry, koszt i dystans doliczają się do najbliższego pełnego tankowania."
+            t!("role.partial_about")
         }
-        FillRole::Open => "Pomiar jeszcze trwa. Wynik pojawi się przy następnym pełnym tankowaniu.",
+        FillRole::Open => t!("role.open_about"),
         FillRole::Discarded => {
-            "Ten odcinek nie jest liczony, bo nie da się go wiarygodnie zmierzyć. Kolejne pełne tankowanie rozpoczyna nowy pomiar."
+            t!("role.discarded_about")
         }
-        FillRole::Unanchored => "Przed pierwszym pełnym bakiem nie ma od czego liczyć spalania.",
+        FillRole::Unanchored => t!("role.unanchored_about"),
     }
 }
 
-pub fn discard_reason(reason: DiscardReason) -> &'static str {
+pub fn discard_reason(reason: DiscardReason) -> String {
     match reason {
-        DiscardReason::Restart => "pomiar zaczęty od nowa",
-        DiscardReason::MissingDistance => "brak dystansu w jednym z tankowań",
-        DiscardReason::NoDistance => "zerowy dystans",
+        DiscardReason::Restart => t!("role.restart"),
+        DiscardReason::MissingDistance => t!("role.missing_distance"),
+        DiscardReason::NoDistance => t!("role.no_distance"),
     }
 }
 
@@ -64,15 +66,15 @@ pub fn km_distance(km: Option<f64>) -> String {
 
 pub fn months_estimate(months: f64) -> String {
     if months < 1.5 {
-        return "około miesiąca".into();
+        return t!("payback.month");
     }
     if months < 18.0 {
         let months = months.round() as usize;
-        return format!("około {months} {}", plural(months, "miesiąca", "miesięcy", "miesięcy"));
+        return t!("payback.months", count: months);
     }
     let halves = (months / 6.0).round() as i64;
     let years = fmt_scaled(halves * 5, 1, if halves % 2 == 0 { 0 } else { 1 });
-    format!("około {years} lat")
+    t!("payback.years", years: years)
 }
 
 pub fn lpg_serial(number: usize) -> String {
@@ -89,6 +91,7 @@ mod tests {
 
     #[test]
     fn estimates_say_only_as_much_as_they_know() {
+        let _phone = uxide::headless::Headless::mount_in("pl-PL", || "");
         assert_eq!(km_estimate(None), "—");
         assert_eq!(km_estimate(Some(847.0)), "~850");
         assert_eq!(km_estimate(Some(23_456.0)), "~23\u{a0}500");

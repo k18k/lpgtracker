@@ -7,6 +7,7 @@
 | [grafika-1024x500.png](grafika-1024x500.png) | Grafika promocyjna w Google Play |
 | [android](android) | Zrzuty ekranu do Google Play |
 | [ios](ios), [ios-6.3](ios-6.3) | Zrzuty ekranu do App Store: iPhone 6,9″ i 6,3″ |
+| [en/ios](en/ios), [en/ios-6.3](en/ios-6.3) | To samo po angielsku |
 | [../PRIVACY.md](../PRIVACY.md) | Polityka prywatności; sklepy chcą jej adresu |
 
 Zrzuty pokazują przykładowe dane. Grafiki robi z surowych zrzutów `swift scripts/store_pictures.swift <folder>`.
@@ -41,5 +42,7 @@ Zrzuty pokazują przykładowe dane. Grafiki robi z surowych zrzutów `swift scri
 2. Zarejestruj identyfikator `pl.zwrotlpg.lpgtracker3` i utwórz aplikację w App Store Connect.
 3. `uxide build ios --archive`, potem `uxide submit ios` wysyła ją do TestFlight.
 4. W „Prywatność aplikacji” wybierz „Dane nie są zbierane”.
+5. Dodaj drugi język, angielski: teksty są w [opis.md](opis.md), zrzuty w [en](en), a polityka prywatności pod
+   adresem `https://github.com/k18k/lpgtracker/blob/main/docs/PRIVACY.en.md`.
 
 Przed każdym kolejnym wysłaniem do App Store zwiększ `build` w [uxide.toml](../../uxide.toml). W Androidzie robi to GitHub.

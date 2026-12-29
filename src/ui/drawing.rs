@@ -110,7 +110,7 @@ pub fn share_bar(label: String, parts: Vec<(i64, Color)>, max: i64) -> Canvas {
 }
 
 /// What stands where a chart has too little data.
-pub fn chart_empty(text: &str) -> View {
+pub fn chart_empty(text: impl Into<String>) -> View {
     View::new()
         .height(120)
         .padding(16)

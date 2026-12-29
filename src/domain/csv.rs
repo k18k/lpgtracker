@@ -8,6 +8,7 @@
 use std::collections::{HashMap, HashSet};
 
 use csv::{ReaderBuilder, StringRecord, Terminator, WriterBuilder};
+use uxide::prelude::t;
 
 use super::money::{parse_decimal, price_from_cost, to_plain_decimal};
 use super::time::{MINUTE, iso_local, parse_iso};
@@ -225,14 +226,14 @@ impl Row<'_> {
             return Ok(None);
         }
         parse_decimal(raw, scale).map(Some).ok_or_else(|| {
-            errors.push(format!("{}: niepoprawna liczba w „{column}”: {raw}", self.place));
+            errors.push(t!("csv.bad_number", place: self.place, column: column, value: raw));
             Wrong
         })
     }
 
     fn needed(&self, column: &str, scale: usize, errors: &mut Vec<String>) -> Result<i64, Wrong> {
         self.decimal(column, scale, errors)?.ok_or_else(|| {
-            errors.push(format!("{}: brak wartości „{column}”.", self.place));
+            errors.push(t!("csv.no_value", place: self.place, column: column));
             Wrong
         })
     }
@@ -243,7 +244,7 @@ impl Row<'_> {
             return Ok(None);
         }
         parse_iso(raw).map(Some).ok_or_else(|| {
-            errors.push(format!("{}: niepoprawna data „{column}”: {raw}", self.place));
+            errors.push(t!("csv.bad_date", place: self.place, column: column, value: raw));
             Wrong
         })
     }
@@ -253,7 +254,7 @@ pub fn parse_csv(input: &str) -> ParsedCsv {
     let mut parsed = ParsedCsv::default();
     let text = input.strip_prefix('\u{feff}').unwrap_or(input);
     if text.trim().is_empty() {
-        parsed.errors.push("Plik jest pusty.".into());
+        parsed.errors.push(t!("csv.empty"));
         return parsed;
     }
     let first_line = text.lines().next().unwrap_or_default();
@@ -266,7 +267,7 @@ pub fn parse_csv(input: &str) -> ParsedCsv {
         header.entry(name.trim().to_lowercase()).or_insert(index);
     }
     if !header.contains_key("record") || !header.contains_key("id") {
-        parsed.errors.push("To nie jest plik eksportu tej aplikacji (brak kolumn „record” i „id”).".into());
+        parsed.errors.push(t!("csv.other_file"));
         return parsed;
     }
 
@@ -279,7 +280,7 @@ pub fn parse_csv(input: &str) -> ParsedCsv {
         let start = text.len() - text[end..].trim_start_matches(['\r', '\n']).len();
         line += text[counted..start].matches('\n').count();
         counted = start;
-        let row = Row { header: &header, fields, place: format!("Wiersz {line}") };
+        let row = Row { header: &header, fields, place: t!("csv.row", line: line) };
         let record = row.get("record").to_lowercase();
         match record.as_str() {
             "meta" => match row.get("key") {
@@ -292,9 +293,9 @@ pub fn parse_csv(input: &str) -> ParsedCsv {
             "lpg" | "petrol" => {
                 let id = row.get("id").to_string();
                 if id.is_empty() {
-                    parsed.errors.push(format!("{}: brak identyfikatora.", row.place));
+                    parsed.errors.push(t!("csv.no_id", place: row.place));
                 } else if !seen.insert(id.clone()) {
-                    let error = format!("{}: identyfikator {id} występuje w pliku więcej niż raz.", row.place);
+                    let error = t!("csv.same_id", place: row.place, id: id);
                     parsed.errors.push(error);
                 } else if record == "lpg" {
                     let fill = read_fill(&row, id, &mut parsed.errors);
@@ -304,20 +305,18 @@ pub fn parse_csv(input: &str) -> ParsedCsv {
                     parsed.petrol.extend(purchase.ok());
                 }
             }
-            _ => parsed.warnings.push(format!("{}: nieznany typ rekordu „{record}” pominięto.", row.place)),
+            _ => parsed.warnings.push(t!("csv.unknown_record", place: row.place, record: record)),
         }
     }
 
     if format != FORMAT {
-        parsed.warnings.push(format!("Brak znacznika formatu {FORMAT}; plik czytam według nagłówków kolumn."));
+        parsed.warnings.push(t!("csv.no_format", format: FORMAT));
     }
     if let Some(version) = parsed.version.filter(|version| *version > VERSION) {
-        parsed
-            .errors
-            .push(format!("Plik pochodzi z nowszej wersji aplikacji (format v{version}). Zaktualizuj aplikację."));
+        parsed.errors.push(t!("csv.newer", version: version));
     }
     if parsed.fills.is_empty() && parsed.petrol.is_empty() && parsed.settings.is_empty() && parsed.ok() {
-        parsed.errors.push("Plik nie zawiera żadnych wpisów ani ustawień.".into());
+        parsed.errors.push(t!("csv.nothing"));
     }
     parsed
 }
@@ -326,7 +325,7 @@ pub fn parse_csv(input: &str) -> ParsedCsv {
 fn read_times(row: &Row, errors: &mut Vec<String>) -> Result<(i64, i64, i64), Wrong> {
     let at = row.time("datetime", errors).and_then(|at| {
         at.ok_or_else(|| {
-            errors.push(format!("{}: brak daty „datetime”.", row.place));
+            errors.push(t!("csv.no_date", place: row.place));
             Wrong
         })
     });
@@ -348,7 +347,7 @@ fn read_fill(row: &Row, id: String, errors: &mut Vec<String>) -> Result<LpgFill,
     let petrol_price_milli = row.needed("petrol_price_pln_per_l", 3, errors);
     let odometer_km = row.decimal("odometer_km", 0, errors);
     let flags = parse_bool(row.get("full_tank")).zip(parse_bool(row.get("restart"))).ok_or_else(|| {
-        errors.push(format!("{}: kolumny full_tank/restart przyjmują true/false.", row.place));
+        errors.push(t!("csv.flags", place: row.place));
         Wrong
     });
     let ((at, created_at, updated_at), (full, restart)) = (times?, flags?);
@@ -356,11 +355,11 @@ fn read_fill(row: &Row, id: String, errors: &mut Vec<String>) -> Result<LpgFill,
     let (price_milli, trip_m, odometer_km) = (price_milli?, trip_m?, odometer_km?);
     // 0 l / 0 zł is allowed only for a "start with a full tank" marker.
     if volume_ml == 0 && (cost_gr != 0 || !full) {
-        errors.push(format!("{}: liczba litrów musi być większa od zera.", row.place));
+        errors.push(t!("csv.no_litres", place: row.place));
         return Err(Wrong);
     }
     if petrol_price_milli == 0 {
-        errors.push(format!("{}: cena benzyny musi być większa od zera.", row.place));
+        errors.push(t!("csv.no_petrol_price", place: row.place));
         return Err(Wrong);
     }
     Ok(LpgFill {
@@ -388,7 +387,7 @@ fn read_petrol(row: &Row, id: String, errors: &mut Vec<String>) -> Result<Petrol
     let ((at, created_at, updated_at), cost_gr) = (times?, cost_gr?);
     let (volume_ml, price_milli) = (volume_ml?, price_milli?);
     if cost_gr == 0 {
-        errors.push(format!("{}: kwota zakupu benzyny musi być większa od zera.", row.place));
+        errors.push(t!("csv.no_amount", place: row.place));
         return Err(Wrong);
     }
     Ok(PetrolPurchase {
@@ -410,7 +409,7 @@ fn read_setting(row: &Row, parsed: &mut ParsedCsv) {
     let mut decimal = |scale: usize| -> Option<i64> {
         let number = parse_decimal(value, scale);
         if number.is_none() && !value.is_empty() {
-            errors.push(format!("{}: niepoprawna wartość ustawienia {key}: {value}", row.place));
+            errors.push(t!("csv.bad_setting", place: row.place, key: key, value: value));
         }
         number
     };
@@ -436,7 +435,7 @@ fn read_setting(row: &Row, parsed: &mut ParsedCsv) {
         "dashboard_hidden" => {
             s.dashboard_hidden = Some(value.split('|').filter(|part| !part.is_empty()).map(String::from).collect());
         }
-        _ => parsed.warnings.push(format!("{}: nieznane ustawienie „{key}” pominięto.", row.place)),
+        _ => parsed.warnings.push(t!("csv.unknown_setting", place: row.place, key: key)),
     }
 }
 
