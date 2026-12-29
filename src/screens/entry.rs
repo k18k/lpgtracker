@@ -16,11 +16,9 @@ use crate::ui::fields::*;
 use crate::ui::parts::*;
 use crate::ui::theme::*;
 
-const UNDO_HINT: &str = "Możesz cofnąć tę operację zaraz po usunięciu.";
-
 pub fn entry(entry: Entry) -> impl IntoView {
     let now = use_store().peek();
-    let title = if entry == Entry::New { "Nowy wpis" } else { "Edycja wpisu" };
+    let title = if entry == Entry::New { t!("entry.new") } else { t!("entry.edit") };
     let fill = match &entry {
         Entry::Fill(id) => now.ledger.fill(id).cloned(),
         _ => None,
@@ -30,12 +28,12 @@ pub fn entry(entry: Entry) -> impl IntoView {
         _ => None,
     };
     let fuel = signal(if purchase.is_some() { Fuel::Petrol } else { Fuel::Lpg });
-    let segment = |fuel: Fuel, label: &str| Segment { badge: Some(fuel), ..Segment::new(fuel, label) };
+    let segment = |fuel: Fuel, label: String| Segment { badge: Some(fuel), ..Segment::new(fuel, label) };
     let choice = (entry == Entry::New).then(|| {
         View::new()
             .padding(16)
             .child(segmented(
-                vec![segment(Fuel::Lpg, "Tankowanie"), segment(Fuel::Petrol, "Zakup")],
+                vec![segment(Fuel::Lpg, t!("nav.fill")), segment(Fuel::Petrol, t!("entry.purchase"))],
                 move || fuel.get(),
                 move |chosen| fuel.set(chosen),
             ))
@@ -44,7 +42,7 @@ pub fn entry(entry: Entry) -> impl IntoView {
     page(
         ux! {
             View {
-                {top_bar("Zamknij", title, "", || {})}
+                {top_bar(t!("entry.close"), title, "", || {})}
                 {choice.into_iter().collect::<Vec<Node>>()}
                 match fuel.get() {
                     Fuel::Lpg => { {lpg_form(fill.clone())} }
@@ -58,7 +56,7 @@ pub fn entry(entry: Entry) -> impl IntoView {
 
 /// The bar under a form: a remark and the button that saves.
 fn save_bar(kind: Kind, editing: bool, remark: impl Fn() -> String + 'static, save: impl Fn() + 'static) -> View {
-    let label = if editing { "Zapisz zmiany" } else { "Zapisz" };
+    let label = if editing { t!("entry.save_changes") } else { t!("entry.save") };
     View::new().child(hairline()).child(
         Row::new()
             .padding(12)
@@ -223,11 +221,11 @@ fn lpg_form(existing: Option<LpgFill>) -> Vec<Node> {
         let fill = fill.get_untracked().filter(|_| !issues.get_untracked().iter().any(|issue| issue.error));
         let Some(fill) = fill else {
             tried.set(true);
-            return store.complain("Uzupełnij zaznaczone pola.");
+            return store.complain(t!("entry.fill_in"));
         };
         let now = now();
         let fill = LpgFill { created_at: created_at.unwrap_or(now), updated_at: now, ..fill };
-        let message = if editing { "Zapisano zmiany" } else { "Dodano tankowanie LPG" };
+        let message = if editing { t!("entry.saved") } else { t!("entry.fill_added") };
         store.save_fill(fill, message, || {
             haptic();
             pop();
@@ -236,42 +234,42 @@ fn lpg_form(existing: Option<LpgFill>) -> Vec<Node> {
     let removed = old.map(|f| f.id.clone());
     let remove = move || {
         let Some(id) = removed.clone() else { return };
-        let message = format!("Wyniki zostaną przeliczone. {UNDO_HINT}");
-        ask("Usunąć tankowanie?", message, "Usuń", move || {
+        let message = t!("entry.fill_delete_about");
+        ask(t!("entry.fill_delete_ask"), message, t!("common.delete"), move || {
             store.delete_fill(&id, move || tabs.show(Page::History));
         });
     };
     let distance_label = move || {
-        if full.get() { "Dystans z licznika od poprzedniego tankowania" } else { "Dystans od poprzedniego tankowania" }
+        if full.get() { t!("entry.trip_since_full") } else { t!("entry.trip_since") }
     };
 
     let content = ux! {
         View {
             gap: 16,
-            {number("Zatankowano LPG", volume, "l", "np. 38,5")
+            {number(t!("entry.volume"), volume, "l", "38.5")
                 .autofocus(!editing)
                 .issues(Field::Volume, shown)}
             if is_first.get() && !had_trip {
                 {note(
                     Tone::Info,
-                    "To pierwsze tankowanie: tylko rozpoczyna pomiar, więc dystans nie jest potrzebny. Wyzeruj licznik podróży po tankowaniu.",
+                    t!("entry.first"),
                 )}
             } else {
                 match distance_label() {
-                    label => { {number(label, trip, "km", "np. 412,3").issues(Field::Trip, shown)} }
+                    label => { {number(label, trip, "km", "412.3").issues(Field::Trip, shown)} }
                 }
             }
             {pair(
-                number("Cena LPG", price, "zł/l", "np. 3,19").issues(Field::Price, shown),
-                number("Kwota", cost, "zł", "np. 122,82").issues(Field::Cost, shown),
+                number(t!("word.lpg_price"), price, "zł/l", "3.19").issues(Field::Price, shown),
+                number(t!("word.amount"), cost, "zł", "122.82").issues(Field::Cost, shown),
             )}
-            {number("Aktualna cena benzyny", petrol_price, "zł/l", "np. 6,49")
-                .hint("Do porównania: tyle kosztowałaby jazda na benzynie.")
+            {number(t!("entry.petrol_now"), petrol_price, "zł/l", "6.49")
+                .hint(t!("entry.petrol_now_hint"))
                 .issues(Field::PetrolPrice, shown)}
             if let Some(outcome) = outcome.get() {
                 {result(&outcome)}
             }
-            {moment("Data i godzina", at, false)}
+            {moment(t!("entry.at"), at, false)}
             if let Some(issue) = shown().into_iter().find(|issue| issue.field == Field::At) {
                 {Style::Caption.say(issue.message).color(LPG_INK)}
             }
@@ -279,7 +277,7 @@ fn lpg_form(existing: Option<LpgFill>) -> Vec<Node> {
                 gap: 8,
                 align: Align::Center,
                 on_click: move || more.update(|more| *more = !*more),
-                {Style::Strong.say("Więcej: pełny bak, przebieg, notatka").grow(1)}
+                {Style::Strong.say(t!("entry.more")).grow(1)}
                 Icon {
                     path: icons::CHEVRON_DOWN,
                     size: 20,
@@ -292,21 +290,21 @@ fn lpg_form(existing: Option<LpgFill>) -> Vec<Node> {
                 View {
                     gap: 12,
                     appear: Appear::Fade,
-                    {toggle("Zatankowane do pełna", "Tylko pełne baki zamykają pomiar spalania.", Switch::new().value(full))}
+                    {toggle(t!("entry.full"), t!("entry.full_hint"), Switch::new().value(full))}
                     {toggle(
-                        "Pomiar od nowa",
-                        "Zaznacz, gdy brakuje wpisu albo licznik nie był wyzerowany. Odcinek kończący się tutaj nie będzie liczony.",
+                        t!("word.from_zero"),
+                        t!("entry.restart_hint"),
                         Switch::new().value(restart),
                     )}
-                    {number("Przebieg całkowity (opcjonalnie)", odometer, "km", "np. 120000").whole()}
-                    {text_field("Notatka", remark, "np. trasa, stacja, zimno", true)}
+                    {number(t!("entry.odometer"), odometer, "km", "120000").whole()}
+                    {text_field(t!("common.note"), remark, t!("entry.note_example"), true)}
                 }
             }
         }
     };
     let mut parts = vec![content.into_view()];
     if editing {
-        parts.push(action(Kind::Outlined, icons::TRASH, "Usuń tankowanie", remove).into_view());
+        parts.push(action(Kind::Outlined, icons::TRASH, t!("entry.fill_delete"), remove).into_view());
     }
     vec![scroll(0, parts).into_view(), save_bar(Kind::Lpg, editing, move || fmt_date_time(at.get()), save).into_view()]
 }
@@ -317,35 +315,35 @@ fn result(preview: &Preview) -> View {
     let Some((i, average)) = &preview.closes else {
         let text = match preview.role {
             FillRole::Anchor => {
-                "Ten pełny bak rozpocznie pomiar. Spalanie i oszczędność zobaczysz przy następnym pełnym tankowaniu."
+                t!("entry.will_start")
             }
-            FillRole::Open => "Tankowanie częściowe: doliczę je do najbliższego pełnego baku.",
-            FillRole::Discarded => "Ten odcinek nie wejdzie do pomiarów (pomiar od nowa albo brak dystansu).",
-            _ => "Wynik pojawi się po pełnym tankowaniu.",
+            FillRole::Open => t!("entry.will_add"),
+            FillRole::Discarded => t!("entry.will_discard"),
+            _ => t!("entry.will_wait"),
         };
         return sign.child(Style::Body.say(text).color(ON_PYLON));
     };
-    let number = |label: &str, value: String, color: Color, sub: String| {
+    let number = |label: String, value: String, color: Color, sub: String| {
         let column = stat_colored(label, value, Style::FigureM, color, ON_PYLON_MUTED);
         if sub.is_empty() { column } else { column.child(Style::Caption.say(sub).color(ON_PYLON_MUTED)) }
     };
-    let average = average.map(|cl| format!("średnio {}", fmt_consumption(cl))).unwrap_or_default();
-    let cheaper = format!("{} taniej, przed dokupioną benzyną", fmt_percent(i.saving_pct_bp, 0));
+    let average = average.map(|cl| t!("entry.average", consumption: fmt_consumption(cl))).unwrap_or_default();
+    let cheaper = t!("entry.cheaper", percent: fmt_percent(i.saving_pct_bp, 0));
     let color = if i.gross_gr >= 0 { LPG } else { LOSS_ON_PYLON };
     sign.child(
         Row::new()
             .gap(16)
             .align(Align::Start)
-            .child(number("Spalanie LPG", fmt_consumption(i.consumption_cl100), ON_PYLON, average))
-            .child(number("Koszt 100 km", zl(i.lpg_cost_per100_gr), ON_PYLON, String::new())),
+            .child(number(t!("word.lpg_consumption"), fmt_consumption(i.consumption_cl100), ON_PYLON, average))
+            .child(number(t!("word.cost_100"), zl(i.lpg_cost_per100_gr), ON_PYLON, String::new())),
     )
     .child(View::new().height(1).background(SEAM))
     .child(
         Row::new()
             .gap(16)
             .align(Align::Start)
-            .child(number("Na benzynie byłoby", zl(i.hypo_gr), ON_PYLON, String::new()))
-            .child(number("Oszczędność", zl_signed(i.gross_gr), color, cheaper)),
+            .child(number(t!("entry.would_be"), zl(i.hypo_gr), ON_PYLON, String::new()))
+            .child(number(t!("word.saving"), zl_signed(i.gross_gr), color, cheaper)),
     )
 }
 
@@ -374,10 +372,10 @@ fn petrol_form(existing: Option<PetrolPurchase>) -> Vec<Node> {
     let issues = memo(move || validate_petrol(at.get(), cost_gr.get(), price_milli.get()));
     let shown = move || visible(issues.get(), tried.get());
     let about_price = move || match (paid_price.get(), cost_gr.get(), price_milli.get(), volume_ml.get()) {
-        (Some(milli), ..) => format!("Z kwoty i litrów wychodzi {}.", fmt_price_precise(milli)),
+        (Some(milli), ..) => t!("entry.paid_price", price: fmt_price_precise(milli)),
         (None, Some(gr), Some(milli), None) if gr > 0 => {
             let litres = volume_from_cost(gr, milli).map(fmt_litres).unwrap_or_default();
-            format!("Przy tej cenie to ok. {litres}.")
+            t!("entry.about_litres", litres: litres)
         }
         _ => String::new(),
     };
@@ -388,7 +386,7 @@ fn petrol_form(existing: Option<PetrolPurchase>) -> Vec<Node> {
         let cost = cost_gr.get_untracked().filter(|_| !issues.get_untracked().iter().any(|issue| issue.error));
         let Some(cost_gr) = cost else {
             tried.set(true);
-            return store.complain("Uzupełnij zaznaczone pola.");
+            return store.complain(t!("entry.fill_in"));
         };
         let now = now();
         let purchase = PetrolPurchase {
@@ -401,7 +399,7 @@ fn petrol_form(existing: Option<PetrolPurchase>) -> Vec<Node> {
             created_at: created_at.unwrap_or(now),
             updated_at: now,
         };
-        let message = if editing { "Zapisano zmiany" } else { "Dodano zakup benzyny" };
+        let message = if editing { t!("entry.saved") } else { t!("entry.petrol_added") };
         store.save_petrol(purchase, message, || {
             haptic();
             pop();
@@ -409,39 +407,39 @@ fn petrol_form(existing: Option<PetrolPurchase>) -> Vec<Node> {
     };
     let remove = move || {
         let Some(id) = id.clone() else { return };
-        let message = format!("Oszczędności zostaną przeliczone. {UNDO_HINT}");
-        ask("Usunąć zakup benzyny?", message, "Usuń", move || {
+        let message = t!("entry.petrol_delete_about");
+        ask(t!("entry.petrol_delete_ask"), message, t!("common.delete"), move || {
             store.delete_petrol(&id, move || tabs.show(Page::History));
         });
     };
     let summary = move || match cost_gr.get().filter(|gr| *gr > 0) {
-        Some(gr) => format!("{} z oszczędności", zl(-gr)),
+        Some(gr) => t!("entry.from_savings", amount: zl(-gr)),
         None => fmt_date_time(at.get()),
     };
 
     let content = ux! {
         View {
             gap: 16,
-            {number("Kwota zakupu", cost, "zł", "np. 60").autofocus(!editing).issues(Field::Cost, shown)}
+            {number(t!("entry.purchase_amount"), cost, "zł", "60").autofocus(!editing).issues(Field::Cost, shown)}
             {pair(
-                number("Litry (opcjonalnie)", volume, "l", "np. 9,2"),
-                number("Cena za litr", price, "zł/l", "np. 6,49").issues(Field::Price, shown),
+                number(t!("entry.litres_optional"), volume, "l", "9.2"),
+                number(t!("word.price_per_litre"), price, "zł/l", "6.49").issues(Field::Price, shown),
             )}
             {Style::Caption.text().color(MUTED).text_with(about_price)}
             {note(
                 Tone::Info,
-                "Cała kwota zmniejsza Twoje oszczędności w dniu zakupu. Benzyny nie łączę z kilometrami ani z konkretnym tankowaniem LPG.",
+                t!("entry.petrol_about"),
             )}
-            {moment("Data zakupu", at, false)}
+            {moment(t!("entry.purchase_at"), at, false)}
             if let Some(issue) = shown().into_iter().find(|issue| issue.field == Field::At) {
                 {Style::Caption.say(issue.message).color(LPG_INK)}
             }
-            {text_field("Notatka", remark, "np. zimny start, trasa", true)}
+            {text_field(t!("common.note"), remark, t!("entry.petrol_note_example"), true)}
         }
     };
     let mut parts = vec![content.into_view()];
     if editing {
-        parts.push(action(Kind::Outlined, icons::TRASH, "Usuń zakup", remove).into_view());
+        parts.push(action(Kind::Outlined, icons::TRASH, t!("entry.petrol_delete"), remove).into_view());
     }
     vec![scroll(0, parts).into_view(), save_bar(Kind::Filled, editing, summary, save).into_view()]
 }
@@ -456,6 +454,7 @@ mod tests {
 
     #[test]
     fn the_last_edited_of_price_and_amount_wins() {
+        let _phone = uxide::headless::Headless::mount_in("pl-PL", || "");
         let start = typed("", "3,19", "");
         let (litres, source) = derive(&start, typed("38,5", "3,19", ""), Source::Price);
         assert_eq!((litres.cost.as_str(), source), ("122,82", Source::Price));

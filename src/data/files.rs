@@ -100,9 +100,7 @@ pub fn pick_csv(done: impl FnOnce(Result<(String, String), String>) + 'static) {
     pick_file(move |file| {
         let name = file.name.clone();
         file.read(move |bytes| {
-            let text = bytes.and_then(|bytes| {
-                String::from_utf8(bytes).map_err(|_| "To nie jest plik tekstowy w kodowaniu UTF-8.".to_string())
-            });
+            let text = bytes.and_then(|bytes| String::from_utf8(bytes).map_err(|_| t!("import.not_utf8")));
             done(text.map(|text| (name, text)));
         });
     });

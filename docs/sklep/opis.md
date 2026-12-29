@@ -55,3 +55,45 @@ Do działania wystarczą dwa pełne tankowania: pierwsze zaczyna pomiar, drugie 
 ## Co nowego (500)
 
 Pierwsza wersja w sklepie: pulpit ze wskaźnikiem zwrotu, historia tankowań, statystyki, prognoza, raport PDF i blokada aplikacji.
+
+## App Store po angielsku
+
+**Nazwa (30):** Zwrot LPG
+
+**Podtytuł (30):** LPG savings and payback
+
+**Słowa kluczowe (100):** autogas,fuel,log,petrol,gas,mileage,consumption,refuel,cost,car,tracker,conversion,calculator
+
+**Opis (4000):**
+
+Zwrot LPG answers one question: how much do you really save on LPG, and when does the conversion pay for itself?
+
+After refuelling, enter the litres and the distance from the trip meter. The app works out the rest: consumption, cost per 100 km, savings and what is left to payback.
+
+Honest numbers:
+• Consumption from one full tank to the next, never guessed.
+• Compared with the petrol price on the day you refuelled, not today's.
+• Every litre of petrol you buy reduces the savings.
+• Each result shows how it was calculated.
+
+Dashboard:
+• The amount saved and a payback dial.
+• How much money and how many kilometres are left to payback.
+• The result of your last refuel.
+
+Statistics:
+• A chart of savings against the cost of the installation.
+• Consumption, fuel prices and cost per 100 km for any period.
+• A payback forecast and a price simulator.
+
+Your data:
+• Everything stays on your phone. No account, no ads, no internet.
+• CSV export and import, PDF report.
+• Automatic backup to a folder you choose.
+• Lock with your face, fingerprint or passcode.
+
+Two full refuels are enough: the first starts the measurement, the second gives the first result.
+
+Amounts are in Polish złoty, with litres and kilometres.
+
+**Co nowego:** First version: a payback dial, refuel history, statistics, a forecast, a PDF report and an app lock.

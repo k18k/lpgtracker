@@ -5,6 +5,8 @@
 //!
 //! Ranges are half-open [start, end) in local time.
 
+use uxide::prelude::t;
+
 use super::ledger::{Interval, Ledger, consumption_cl100, exact_per100_gr, per100_gr};
 use super::money::{Exact, exact_from_gr, ratio, round_to_gr};
 use super::time::{DAY, add_days, start_of_day, start_of_month, start_of_year};
@@ -22,16 +24,30 @@ pub enum Preset {
 }
 
 impl Preset {
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            Preset::Days7 => "7 dni",
-            Preset::Days30 => "30 dni",
-            Preset::Days90 => "90 dni",
-            Preset::Month => "Ten miesiąc",
-            Preset::PreviousMonth => "Poprzedni miesiąc",
-            Preset::Year => "Ten rok",
-            Preset::All => "Całość",
-            Preset::Custom => "Własny",
+            Preset::Days7 => t!("period.days_7"),
+            Preset::Days30 => t!("period.days_30"),
+            Preset::Days90 => t!("period.days_90"),
+            Preset::Month => t!("period.month"),
+            Preset::PreviousMonth => t!("period.previous_month"),
+            Preset::Year => t!("period.year"),
+            Preset::All => t!("period.all"),
+            Preset::Custom => t!("period.custom"),
+        }
+    }
+
+    /// The days it stands for, inside a sentence.
+    pub fn span(self) -> String {
+        match self {
+            Preset::Days7 => t!("period.last_7"),
+            Preset::Days30 => t!("period.last_30"),
+            Preset::Days90 => t!("period.last_90"),
+            Preset::Month => t!("period.this_month"),
+            Preset::PreviousMonth => t!("period.last_month"),
+            Preset::Year => t!("period.this_year"),
+            Preset::All => t!("period.all_time"),
+            Preset::Custom => t!("period.own"),
         }
     }
 }
@@ -53,7 +69,6 @@ pub struct ResolvedRange {
     /// None is the whole history.
     pub range: Option<Range>,
     pub previous: Option<Range>,
-    pub label: &'static str,
 }
 
 impl ResolvedRange {
@@ -69,36 +84,35 @@ fn days_between(start: i64, end: i64) -> i64 {
 /// `custom` holds the first and the last day, in any order.
 pub fn resolve_range(preset: Preset, now: i64, custom: (i64, i64)) -> ResolvedRange {
     let tomorrow = add_days(start_of_day(now), 1);
-    let some = |start: i64, end: i64, previous: (i64, i64), label: &'static str| ResolvedRange {
+    let some = |start: i64, end: i64, previous: (i64, i64)| ResolvedRange {
         range: Some(Range { start, end }),
         previous: Some(Range { start: previous.0, end: previous.1 }),
-        label,
     };
-    let last_days = |days: i64, label: &'static str| {
+    let last_days = |days: i64| {
         let start = add_days(tomorrow, -days);
-        some(start, tomorrow, (add_days(start, -days), start), label)
+        some(start, tomorrow, (add_days(start, -days), start))
     };
     // From `start` to today, compared with as many days from `before`.
-    let to_date = |start: i64, before: i64, label: &'static str| {
+    let to_date = |start: i64, before: i64| {
         let end = add_days(before, days_between(start, tomorrow)).min(start);
-        some(start, tomorrow, (before, end), label)
+        some(start, tomorrow, (before, end))
     };
     match preset {
-        Preset::Days7 => last_days(7, "ostatnie 7 dni"),
-        Preset::Days30 => last_days(30, "ostatnie 30 dni"),
-        Preset::Days90 => last_days(90, "ostatnie 90 dni"),
-        Preset::Month => to_date(start_of_month(now, 0), start_of_month(now, -1), "bieżący miesiąc"),
-        Preset::Year => to_date(start_of_year(now, 0), start_of_year(now, -1), "bieżący rok"),
+        Preset::Days7 => last_days(7),
+        Preset::Days30 => last_days(30),
+        Preset::Days90 => last_days(90),
+        Preset::Month => to_date(start_of_month(now, 0), start_of_month(now, -1)),
+        Preset::Year => to_date(start_of_year(now, 0), start_of_year(now, -1)),
         Preset::PreviousMonth => {
             let start = start_of_month(now, -1);
-            some(start, start_of_month(now, 0), (start_of_month(now, -2), start), "poprzedni miesiąc")
+            some(start, start_of_month(now, 0), (start_of_month(now, -2), start))
         }
         Preset::Custom => {
             let start = start_of_day(custom.0.min(custom.1));
             let end = add_days(start_of_day(custom.0.max(custom.1)), 1);
-            some(start, end, (add_days(start, -days_between(start, end)), start), "własny zakres")
+            some(start, end, (add_days(start, -days_between(start, end)), start))
         }
-        Preset::All => ResolvedRange { range: None, previous: None, label: "cała historia" },
+        Preset::All => ResolvedRange { range: None, previous: None },
     }
 }
 
@@ -227,19 +241,19 @@ pub fn cumulative_series(ledger: &Ledger) -> Vec<CumulativePoint> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Milestone {
     pub threshold_gr: i64,
-    pub label: &'static str,
+    pub label: String,
     pub reached_at: Option<i64>,
 }
 
 pub fn milestones(series: &[CumulativePoint], install_cost_gr: i64) -> Vec<Milestone> {
-    let mut marks = vec![(10_000, "Pierwsze 100 zł"), (50_000, "500 zł"), (100_000, "1000 zł")];
+    let mut marks = vec![(10_000, t!("mark.first")), (50_000, "500 zł".into()), (100_000, "1000 zł".into())];
     if install_cost_gr > 0 {
         marks.extend([
-            (ratio(install_cost_gr.into(), 4, 1), "Ćwierć instalacji"),
-            (ratio(install_cost_gr.into(), 2, 1), "Połowa instalacji"),
-            (ratio(i128::from(install_cost_gr) * 3, 4, 1), "Trzy czwarte"),
-            (install_cost_gr, "Instalacja spłacona"),
-            (install_cost_gr * 2, "Druga instalacja w kieszeni"),
+            (ratio(install_cost_gr.into(), 4, 1), t!("mark.quarter")),
+            (ratio(install_cost_gr.into(), 2, 1), t!("mark.half")),
+            (ratio(i128::from(install_cost_gr) * 3, 4, 1), t!("mark.three_quarters")),
+            (install_cost_gr, t!("mark.paid_back")),
+            (install_cost_gr * 2, t!("mark.second")),
         ]);
     }
     marks.sort_by_key(|(gr, _)| *gr);

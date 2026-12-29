@@ -165,7 +165,7 @@ impl Store {
             }
             Err(error) => {
                 error_haptic();
-                store.complain(format!("Nie zapisano zmian: {error}"));
+                store.complain(t!("database.not_saved", error: error));
             }
         });
     }
@@ -194,7 +194,7 @@ impl Store {
         id: &str,
         [before, after]: [Option<T>; 2],
         settings: Option<Settings>,
-        message: &'static str,
+        message: String,
         done: impl FnOnce() + 'static,
     ) {
         let (store, id) = (*self, id.to_string());
@@ -206,7 +206,7 @@ impl Store {
         steps.extend(settings.iter().flat_map(db::put_settings));
         self.commit(steps, move || {
             let undo = move || store.commit(vec![step(&before)], || {});
-            store.show(message.into(), false, Some(Rc::new(undo)));
+            store.show(message.clone(), false, Some(Rc::new(undo)));
             done();
         });
     }
@@ -220,7 +220,7 @@ impl Store {
     }
 
     /// Adds or changes a fill. The newest one also sets the prices suggested next time.
-    pub fn save_fill(&self, fill: LpgFill, message: &'static str, done: impl FnOnce() + 'static) {
+    pub fn save_fill(&self, fill: LpgFill, message: String, done: impl FnOnce() + 'static) {
         let now = self.peek();
         let latest = now.data.fills.iter().all(|f| f.at <= fill.at);
         let settings = latest.then(|| Settings {
@@ -233,10 +233,10 @@ impl Store {
     }
 
     pub fn delete_fill(&self, id: &str, done: impl FnOnce() + 'static) {
-        self.set(db::FILLS, id, [self.fill(id), None], None, "Usunięto tankowanie LPG", done);
+        self.set(db::FILLS, id, [self.fill(id), None], None, t!("entry.fill_deleted"), done);
     }
 
-    pub fn save_petrol(&self, purchase: PetrolPurchase, message: &'static str, done: impl FnOnce() + 'static) {
+    pub fn save_petrol(&self, purchase: PetrolPurchase, message: String, done: impl FnOnce() + 'static) {
         let now = self.peek();
         let latest = now.data.petrol.iter().all(|p| p.at <= purchase.at);
         let settings = purchase
@@ -248,7 +248,7 @@ impl Store {
     }
 
     pub fn delete_petrol(&self, id: &str, done: impl FnOnce() + 'static) {
-        self.set(db::PETROL, id, [self.purchase(id), None], None, "Usunięto zakup benzyny", done);
+        self.set(db::PETROL, id, [self.purchase(id), None], None, t!("entry.petrol_deleted"), done);
     }
 
     pub fn update_settings(&self, change: impl FnOnce(&mut Settings), done: impl FnOnce() + 'static) {
@@ -270,7 +270,7 @@ impl Store {
             let replaced = move || store.imports.update(|count| *count += 1);
             let undo = move || store.commit(db::replace_all(&before.data), replaced);
             replaced();
-            store.show("Zaimportowano dane".into(), false, Some(Rc::new(undo)));
+            store.show(t!("import.done"), false, Some(Rc::new(undo)));
             done();
         });
     }
@@ -289,7 +289,7 @@ impl Store {
                     store.dismiss_toast();
                 });
             }
-            Err(error) => store.complain(format!("Nie usunięto danych: {error}")),
+            Err(error) => store.complain(t!("database.not_cleared", error: error)),
         });
     }
 }

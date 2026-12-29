@@ -32,7 +32,7 @@ Not a generic fuel log. The whole product is built around one cash model: hypoth
 - Fully offline: no backend, accounts, ads or analytics, and on Android no permission for the network.
 - An optional lock opens the app with a face, a finger or the code of the phone.
 - Nothing about the car is guessed: name, cost and reference consumption are typed in the introduction.
-- Polish UI, PLN, litres, kilometres, Polish number formatting (decimal comma).
+- English and Polish UI, chosen by the language of the phone (English for all others), with the decimal mark of that language. Always PLN, litres and kilometres.
 - Money computed in integer units (grosze) with no cumulative rounding drift; consumption averages are weighted (total litres / total distance).
 - Cash model: petrol purchases are deducted on their purchase date; LPG intervals are attributed to the date of the closing full fill.
 - First fill that starts measurement, partial fills, and gaps never produce a fake consumption interval.

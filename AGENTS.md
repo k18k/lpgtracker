@@ -1,4 +1,4 @@
-This is a mobile app in Rust, made with [Uxide](https://github.com/k18k/uxide) for Android and iOS. `PRODUCT.md` says what it is for; the interface is in Polish.
+This is a mobile app in Rust, made with [Uxide](https://github.com/k18k/uxide) for Android and iOS. `PRODUCT.md` says what it is for; the interface is in English and Polish.
 
 ## Uxide is new: do not guess its API
 
@@ -25,6 +25,8 @@ Run the first three before calling a task done, and `uxide build ios` and `uxide
 
 ## Rules
 
+- Every text people see is in `texts/en.toml` and `texts/pl.toml` and is shown with `t!`; numbers and dates go through `src/domain/format.rs`. What reads or writes them in a test needs a phone with a language: `phone("pl-PL")` in `src/domain/tests.rs`.
+- No real data of anybody in examples, tests or pictures.
 - Owners have years of entries. Never change the app id, the name or the place of the database, its tables or the setting names without a migration, and keep `docs/CSV_FORMAT.md` true.
 - Save first, then show: the screen only shows what is in the database.
 - The fields of `LpgFill` and `PetrolPurchase` are the columns of their tables, under the same names and in the same order. Renaming one needs a migration.

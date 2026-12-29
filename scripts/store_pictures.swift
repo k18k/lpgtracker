@@ -2,19 +2,22 @@
 //
 //     swift scripts/store_pictures.swift <folder>
 //
-// The folder has `android` and `ios` in it, each with the files named in `shots` as PNG.
+// The folder has `android` and `ios` in it, each with the files named in `shots` as PNG, and
+// `en/ios` with the same in English.
 import AppKit
 
+/// The file, and what stands above it in Polish and in English.
 let shots = [
-    ("pulpit", "Zobacz, ile naprawdę\noszczędzasz"),
-    ("tankowanie", "Wpis po tankowaniu\nw kilka sekund"),
-    ("historia", "Każde tankowanie\ni jego wynik"),
-    ("statystyki", "Kiedy instalacja\nsię zwróci"),
-    ("ciemny", "Czytelnie\ntakże w nocy"),
+    ("pulpit", "Zobacz, ile naprawdę\noszczędzasz", "See what you\nreally save"),
+    ("tankowanie", "Wpis po tankowaniu\nw kilka sekund", "Log a refuel\nin seconds"),
+    ("historia", "Każde tankowanie\ni jego wynik", "Every refuel\nand its result"),
+    ("statystyki", "Kiedy instalacja\nsię zwróci", "When your LPG\npays for itself"),
+    ("ciemny", "Czytelnie\ntakże w nocy", "Easy to read\nat night too"),
 ]
 /// From, to, the size, and how much of the top belongs to the phone, as a part of the width.
 let kinds: [(String, String, CGFloat, CGFloat, CGFloat)] = [
     ("android", "android", 1080, 1920, 0.13), ("ios", "ios", 1320, 2868, 0.14), ("ios", "ios-6.3", 1206, 2622, 0.14),
+    ("en/ios", "en/ios", 1320, 2868, 0.14), ("en/ios", "en/ios-6.3", 1206, 2622, 0.14),
 ]
 
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -59,7 +62,8 @@ func image(_ file: URL) -> CGImage? {
 
 let folder = URL(fileURLWithPath: CommandLine.arguments[1])
 for (from, to, width, height, cut) in kinds {
-    for (index, (name, title)) in shots.enumerated() {
+    for (index, (name, polish, english)) in shots.enumerated() {
+        let title = from.hasPrefix("en/") ? english : polish
         guard let shot = image(folder.appendingPathComponent("\(from)/\(name).png")) else {
             print("no \(from)/\(name).png")
             continue

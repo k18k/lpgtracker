@@ -1,5 +1,7 @@
 # Polityka prywatności aplikacji Zwrot LPG
 
+[English version](PRIVACY.en.md)
+
 Obowiązuje od 29 grudnia 2026 r. Dotyczy aplikacji Zwrot LPG (`pl.zwrotlpg.lpgtracker3`) na Androida i iOS.
 
 ## W skrócie

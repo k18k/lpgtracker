@@ -3,7 +3,7 @@
 use uxide::prelude::*;
 
 use crate::domain::forecast::{SimulationInput, SimulationResult, simulate};
-use crate::domain::format::{fmt_consumption, to_input, zl, zl_round_signed, zl_signed};
+use crate::domain::format::{fmt_consumption, fmt_km, to_input, zl, zl_round_signed, zl_signed};
 use crate::domain::money::{parse_decimal, ratio};
 use crate::ui::fields::{number, pair};
 use crate::ui::labels::km_estimate;
@@ -36,32 +36,30 @@ pub fn simulator() -> impl IntoView {
             remaining_gr,
         }))
     });
-    let known = measured.map_or("jeszcze nie zmierzone".into(), |cl| format!("zmierzone: {}", fmt_consumption(cl)));
+    let known = measured
+        .map_or_else(|| t!("simulator.not_measured"), |cl| t!("simulator.measured", consumption: fmt_consumption(cl)));
 
     page(
         ux! {
             View {
-                {top_bar("Wstecz", "Symulator cen", "", || {})}
+                {top_bar(t!("common.back"), t!("nav.simulator"), "", || {})}
                 {scroll(32, ux! {
                     View {
                         gap: 16,
-                        {Style::Body.say(format!(
-                            "Sprawdź, ile dawałoby LPG przy innych cenach. Biorę Twoje zmierzone spalanie i dotychczasowe dokupowanie benzyny ({} na 100 km).",
-                            zl(habit.round() as i64),
-                        )).color(MUTED)}
-                        {pair(number("Cena LPG", lpg, "zł/l", "np. 3,19"), number("Cena benzyny", petrol, "zł/l", "np. 6,49"))}
+                        {Style::Body.say(t!("simulator.about", amount: zl(habit.round() as i64))).color(MUTED)}
+                        {pair(number(t!("word.lpg_price"), lpg, "zł/l", "3.19"), number(t!("word.petrol_price"), petrol, "zł/l", "6.49"))}
                         {pair(
                             View::new()
                                 .gap(4)
-                                .child(number("Spalanie LPG", consumption, "l/100", "np. 9,8"))
+                                .child(number(t!("word.lpg_consumption"), consumption, "l/100", "9.8"))
                                 .child(Style::Caption.say(known).color(MUTED)),
-                            number("Spalanie benzyny", reference, "l/100", "np. 7,5"),
+                            number(t!("word.petrol_consumption"), reference, "l/100", "7.5"),
                         )}
                         match result.get() {
                             Some(result) => { {answer(result, habit)} }
-                            None => { {note(Tone::Info, "Uzupełnij wszystkie cztery pola.")} }
+                            None => { {note(Tone::Info, t!("simulator.fill_in"))} }
                         }
-                        {note(Tone::Info, "To symulacja, nie prognoza. Nie zmienia żadnych zapisanych danych.")}
+                        {note(Tone::Info, t!("simulator.only"))}
                     }
                 })}
             }
@@ -72,14 +70,15 @@ pub fn simulator() -> impl IntoView {
 
 fn answer(r: SimulationResult, habit: f64) -> View {
     let whole = |gr: f64| zl(gr.round() as i64);
-    let after = |label: &str, km: f64| {
-        let saved = zl_round_signed((r.net_per100_gr * km / 100.0).round() as i64);
+    let after = |km: i64| {
+        let saved = zl_round_signed((r.net_per100_gr * km as f64 / 100.0).round() as i64);
+        let label = t!("simulator.after", distance: fmt_km(km * 1000, 0));
         stat_colored(label, saved, Style::FigureM, ON_PYLON, ON_PYLON_MUTED)
     };
-    let remaining = r.remaining_km.map_or("brak".into(), |km| format!("{} km", km_estimate(Some(km))));
+    let remaining = r.remaining_km.map_or(t!("word.none"), |km| format!("{} km", km_estimate(Some(km))));
     pylon(vec![
         panel()
-            .child(Style::Label.say("Oszczędność na 100 km").color(ON_PYLON_MUTED))
+            .child(Style::Label.say(t!("word.saving_100")).color(ON_PYLON_MUTED))
             .child(Style::Display.say(zl_signed(r.net_per100_gr.round() as i64)).color(if r.net_per100_gr >= 0.0 {
                 LPG
             } else {
@@ -87,23 +86,23 @@ fn answer(r: SimulationResult, habit: f64) -> View {
             }))
             .child(
                 Style::Caption
-                    .say(format!(
-                        "benzyna {} − LPG {} − dokupiona benzyna {}",
-                        whole(r.petrol_only_per100_gr),
-                        whole(r.lpg_per100_gr),
-                        whole(habit)
+                    .say(t!(
+                        "simulator.formula",
+                        petrol: whole(r.petrol_only_per100_gr),
+                        lpg: whole(r.lpg_per100_gr),
+                        bought: whole(habit)
                     ))
                     .color(ON_PYLON_MUTED),
             )
             .into_view(),
         panel()
-            .child(
-                Row::new()
-                    .gap(12)
-                    .child(after("Po 1000 km", 1000.0))
-                    .child(after("Po 10 000 km", 10_000.0))
-                    .child(stat_colored("Do zwrotu", remaining, Style::FigureM, ON_PYLON, ON_PYLON_MUTED)),
-            )
+            .child(Row::new().gap(12).child(after(1000)).child(after(10_000)).child(stat_colored(
+                t!("word.to_payback"),
+                remaining,
+                Style::FigureM,
+                ON_PYLON,
+                ON_PYLON_MUTED,
+            )))
             .into_view(),
     ])
 }

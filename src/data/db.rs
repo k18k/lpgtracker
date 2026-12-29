@@ -118,25 +118,25 @@ pub async fn load() -> Result<Dataset, String> {
     let version = Database::run(DB_FILE, vec![Sql::new("PRAGMA user_version")]).await?;
     let version = version.first().and_then(|rows| rows.0.first()?.first()?.as_i64()).unwrap_or(0);
     if version > SCHEMA_VERSION {
-        return Err(format!("Baza pochodzi z nowszej wersji aplikacji (schemat {version})."));
+        return Err(t!("database.newer", version: version));
     }
     let data = read(&Database::run(DB_FILE, then_read(SCHEMA.map(Sql::new).to_vec())).await?)?;
     // A backup is written after every change, so an empty database beside one has lost
     // its data, and must not pass for a new phone.
     if !data.settings.onboarded && files::has_backup() {
-        return Err("Baza jest pusta, choć aplikacja zapisywała już dane. Kopia CSV je zawiera.".into());
+        return Err(t!("database.empty"));
     }
     Ok(data)
 }
 
 fn read(tables: &[Rows]) -> Result<Dataset, String> {
     let [.., settings, fills, petrol] = tables else {
-        return Err("Baza nie odpowiedziała na wszystkie pytania.".into());
+        return Err(t!("database.silent"));
     };
     Ok(Dataset {
         settings: read_settings(settings),
-        fills: fills.read().map_err(|error| format!("Uszkodzony wpis LPG w bazie: {error}"))?,
-        petrol: petrol.read().map_err(|error| format!("Uszkodzony zakup benzyny w bazie: {error}"))?,
+        fills: fills.read().map_err(|error| t!("database.bad_fill", error: error))?,
+        petrol: petrol.read().map_err(|error| t!("database.bad_petrol", error: error))?,
     })
 }
 

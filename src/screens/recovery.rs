@@ -13,7 +13,7 @@ pub fn recovery(error: String) -> impl IntoView {
         move || {
             message.set(match share_stored(stored) {
                 Ok(true) => String::new(),
-                Ok(false) => "Tego pliku jeszcze nie ma na urządzeniu.".into(),
+                Ok(false) => t!("recovery.no_file"),
                 Err(error) => error.to_string(),
             });
         }
@@ -23,12 +23,12 @@ pub fn recovery(error: String) -> impl IntoView {
         ux! {
             View {
                 gap: 16,
-                {Style::Headline.say("Coś się zepsuło, ale dane są bezpieczne")}
+                {Style::Headline.say(t!("recovery.title"))}
                 {Style::Body.say(
-                    "Historia tankowań leży w zwykłej, nieszyfrowanej bazie SQLite, a po każdej zmianie aplikacja zapisuje też czytelną kopię CSV. Możesz je teraz wysłać do siebie (mail, dysk) albo otworzyć w arkuszu.",
+                    t!("recovery.about"),
                 )}
-                {action(Kind::Lpg, icons::SHARE, "Udostępnij kopię CSV", share(Stored::Backup))}
-                {action(Kind::Tonal, icons::SHARE, "Udostępnij plik bazy SQLite", share(Stored::Database))}
+                {action(Kind::Lpg, icons::SHARE, t!("recovery.share_csv"), share(Stored::Backup))}
+                {action(Kind::Tonal, icons::SHARE, t!("recovery.share_database"), share(Stored::Database))}
                 {Style::Label.text().color(LOSS).text_with(move || message.get())}
                 Row {
                     padding: 12,

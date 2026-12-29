@@ -81,8 +81,8 @@ pub enum Kind {
 }
 
 /// Asks before something is lost. `action` names the button that does it.
-pub fn ask(title: &str, message: String, action: &str, confirmed: impl FnOnce() + 'static) {
-    Dialog::new(title).message(message).action(action).cancel("Anuluj").destructive().ask(confirmed);
+pub fn ask(title: String, message: String, action: String, confirmed: impl FnOnce() + 'static) {
+    Dialog::new(&title).message(message).action(&action).cancel(t!("common.cancel")).destructive().ask(confirmed);
 }
 
 /// A designed button; `path` is its icon, or empty.
@@ -109,7 +109,7 @@ pub fn action(kind: Kind, path: &str, label: impl Into<String>, on_click: impl F
 }
 
 /// A small choice that is on or off.
-pub fn chip(label: &str, selected: impl Fn() -> bool + Copy + 'static, on_click: impl Fn() + 'static) -> View {
+pub fn chip(label: String, selected: impl Fn() -> bool + Copy + 'static, on_click: impl Fn() + 'static) -> View {
     View::new()
         .padding_x(14)
         .padding_y(9)
@@ -127,9 +127,11 @@ pub fn chip(label: &str, selected: impl Fn() -> bool + Copy + 'static, on_click:
 }
 
 /// Chips in as many rows as they need.
-pub fn chips<T: Copy + PartialEq + 'static>(choices: &[(T, &'static str)], selected: Signal<T>) -> Row {
-    choices.iter().fold(Row::new().gap(8).wrap(true), |row, (value, label)| {
-        let value = *value;
+pub fn chips<T: Copy + PartialEq + 'static>(
+    choices: impl IntoIterator<Item = (T, String)>,
+    selected: Signal<T>,
+) -> Row {
+    choices.into_iter().fold(Row::new().gap(8).wrap(true), |row, (value, label)| {
         row.child(chip(label, move || selected.get() == value, move || selected.set(value)))
     })
 }
@@ -198,7 +200,8 @@ pub fn fuel_tab(fuel: Fuel) -> View {
 }
 
 /// A titled card. `note` is a short remark next to the title, or empty.
-pub fn section(title: &str, note: &str, body: impl IntoView) -> View {
+pub fn section(title: impl Into<String>, note: impl Into<String>, body: impl IntoView) -> View {
+    let note = note.into();
     let mut head = Row::new().gap(8).align(Align::Center).child(Style::Title.say(title).grow(1));
     if !note.is_empty() {
         head = head.child(Style::Caption.say(note).color(MUTED));
@@ -259,11 +262,17 @@ impl IntoView for Fact {
 }
 
 /// A number with its name above it, for a row of a few.
-pub fn stat(label: &str, value: impl Into<String>, style: Style) -> View {
+pub fn stat(label: impl Into<String>, value: impl Into<String>, style: Style) -> View {
     stat_colored(label, value, style, Color::Text, MUTED)
 }
 
-pub fn stat_colored(label: &str, value: impl Into<String>, style: Style, color: Color, muted: Color) -> View {
+pub fn stat_colored(
+    label: impl Into<String>,
+    value: impl Into<String>,
+    style: Style,
+    color: Color,
+    muted: Color,
+) -> View {
     View::new().grow(1).gap(2).child(Style::Caption.say(label).color(muted)).child(style.say(value).color(color))
 }
 
@@ -304,8 +313,9 @@ pub fn panel() -> View {
 /// A whole screen: its content and, above it, messages and the main action.
 pub fn page(content: impl IntoView, with_action: bool) -> Layers {
     let refuel = || {
-        let button =
-            action(Kind::Lpg, icons::PLUS, "Tankuj", || crate::screens::open_entry(crate::screens::Entry::New));
+        let button = action(Kind::Lpg, icons::PLUS, t!("common.refuel"), || {
+            crate::screens::open_entry(crate::screens::Entry::New)
+        });
         Row::new().child(stretch()).child(button.corner_radius(28)).into_view()
     };
     page_with(content, with_action.then(refuel).into_iter().collect())
@@ -345,7 +355,7 @@ fn message(store: Store, toast: crate::data::store::Toast) -> Row {
         .disappear(Appear::Fade)
         .child(Style::Body.say(toast.message).color(color).grow(1));
     let Some(undo) = toast.undo else { return bar };
-    let label = Style::Label.say("Cofnij").font_size(15).weight(Weight::Semibold).color(LPG);
+    let label = Style::Label.say(t!("common.undo")).font_size(15).weight(Weight::Semibold).color(LPG);
     bar.child(View::new().child(label).on_click(move || {
         haptic();
         store.dismiss_toast();
@@ -359,8 +369,9 @@ pub fn scroll(bottom: u32, content: impl IntoView) -> ScrollView {
 }
 
 /// The top bar of an opened screen. `right` names the action on its right, or is empty.
-pub fn top_bar(back: &str, title: impl Into<String>, right: &str, on_right: impl Fn() + 'static) -> Row {
-    let side = |label: &str| Style::Label.say(label).font_size(15).line_height(20).color(LPG_INK);
+pub fn top_bar(back: String, title: impl Into<String>, right: impl Into<String>, on_right: impl Fn() + 'static) -> Row {
+    let right = right.into();
+    let side = |label: String| Style::Label.say(label).font_size(15).line_height(20).color(LPG_INK);
     let bar = Row::new()
         .padding(8)
         .gap(8)
