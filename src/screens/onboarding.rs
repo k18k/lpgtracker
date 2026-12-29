@@ -7,7 +7,7 @@ use crate::domain::money::parse_decimal;
 use crate::domain::time::now;
 use crate::domain::types::{LpgFill, Settings};
 use crate::domain::validate::new_id;
-use crate::ui::drawing::{Figure, figure};
+use crate::ui::drawing::{Figure, dial, figure};
 use crate::ui::fields::*;
 use crate::ui::parts::*;
 use crate::ui::theme::*;
@@ -112,7 +112,7 @@ fn full_tank(settings: &Settings) -> LpgFill {
 }
 
 fn screen() -> View {
-    View::new().gap(20).appear(Appear::Fade)
+    View::new().gap(20).appear(Appear::Rise)
 }
 
 fn welcome() -> View {
@@ -120,7 +120,7 @@ fn welcome() -> View {
         "Ile naprawdę oszczędzasz na LPG, po odjęciu każdej dokupionej benzyny.",
         "Ile z instalacji już się zwróciło i ile kilometrów jeszcze zostało.",
         "Spalanie liczone uczciwie: od pełnego do pełnego baku.",
-        "Wszystko zostaje w telefonie. Bez konta, bez internetu, z eksportem do CSV.",
+        "Bez konta, reklam i internetu. Dane zostają w Twoim telefonie.",
     ];
     let example =
         || Figure { label: "Przykład: 1286,40 zł".into(), text: "1286,40".into(), unit: "zł", color: ON_PYLON };
@@ -145,6 +145,8 @@ fn welcome() -> View {
             panel()
                 .child(Style::Label.say("Tak będzie wyglądać Twoja oszczędność").color(ON_PYLON_MUTED))
                 .child(figure(68.0, example))
+                .child(space(8))
+                .child(dial(|| 0.36, || "Przykład: 36% zwrotu".into()))
                 .child(Style::Caption.say("przykład, nie Twoje dane").color(ON_PYLON_MUTED)),
         ))
         .child(promises)
@@ -158,14 +160,14 @@ fn car(form: SettingsForm) -> View {
     );
     screen()
         .child(Style::Headline.say("Samochód i instalacja"))
-        .child(text_field("Samochód", form.car, "np. Mini Cooper", false))
+        .child(text_field("Samochód", form.car, "np. Skoda Octavia", false))
         .child(
             number("Koszt instalacji LPG", form.install_cost, "zł", "np. 4300").hint("Kwota, która ma się zwrócić."),
         )
         .child(number("Spalanie benzyny (punkt odniesienia)", form.reference, "l/100 km", "np. 8,3").hint(
             "Ile spalałby samochód na samej benzynie. Na tej podstawie liczę, ile kosztowałaby jazda bez LPG. Zmienisz to w każdej chwili, a historia się przeliczy.",
         ))
-        .child(toggle("Znam datę montażu", "", form.knows_date))
+        .child(toggle("Znam datę montażu", "", Switch::new().value(form.knows_date)))
         .child(date)
 }
 
@@ -246,7 +248,7 @@ fn choose_start(start: Signal<Start>) -> View {
         .child(option(
             Start::Import,
             shapes::DOWNLOAD,
-            "Przenoszę dane z innego telefonu",
-            "Wczytam plik CSV wyeksportowany z tej aplikacji.",
+            "Mam już historię w pliku CSV",
+            "Wczytam eksport ze starej wersji aplikacji albo z innego telefonu.",
         ))
 }

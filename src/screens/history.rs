@@ -113,7 +113,7 @@ pub fn history() -> impl IntoView {
                 }
                 match (store.get(), view.get()) {
                     (now, view) => {
-                        View { gap: 24, {months(&now, view, limit)} }
+                        View { gap: 24, appear: Appear::Fade, {months(&now, view, limit)} }
                     }
                 }
             } },
@@ -205,7 +205,7 @@ fn row(fuel: Fuel, number: usize, at: i64, about: String, remark: &str, amounts:
         .align(Align::Center)
         .child(
             View::new()
-                .width(40)
+                .min_width(40)
                 .gap(4)
                 .align(Align::Start)
                 .child(fuel_tab(fuel))

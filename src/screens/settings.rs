@@ -1,8 +1,10 @@
 use uxide::Node;
 use uxide::prelude::*;
 
-use super::{open_import, open_simulator};
+use super::about::ISSUES_URL;
+use super::{lock, open_import, open_licenses, open_privacy, open_simulator};
 use crate::data::files::{save_export, share_export};
+use crate::data::report::Report;
 use crate::domain::format::{fmt_date_time, to_input, zl};
 use crate::domain::ledger::{build_ledger, compute_totals};
 use crate::domain::money::parse_decimal;
@@ -61,12 +63,14 @@ impl SettingsForm {
 
     pub fn fill(&self, s: &Settings) {
         self.car.set(s.car_name.clone());
-        self.install_cost.set(to_input(Some(s.install_cost_gr), 2, 0));
+        // What nobody has set yet is an empty field, not a zero.
+        let known = |value: i64| Some(value).filter(|value| *value != 0);
+        self.install_cost.set(to_input(known(s.install_cost_gr), 2, 0));
         self.knows_date.set(s.install_date.is_some());
         if let Some(date) = s.install_date {
             self.install_date.set(date);
         }
-        self.reference.set(to_input(Some(s.ref_consumption_ml100), 3, 1));
+        self.reference.set(to_input(known(s.ref_consumption_ml100), 3, 1));
         self.tank.set(to_input(s.tank_capacity_ml, 3, 0));
         self.fill_pct.set(s.tank_fill_pct.to_string());
         self.lpg_price.set(to_input(s.last_lpg_price_milli, 3, 2));
@@ -146,18 +150,28 @@ pub fn settings() -> impl IntoView {
         );
     };
 
-    page(
+    let save_bar = ux! {
+        View {
+            if changed.get() {
+                {action(Kind::Lpg, icons::CHECK, "Zapisz ustawienia", save)
+                    .appear(Appear::Rise)
+                    .disappear(Appear::Fade)}
+            }
+        }
+    };
+
+    page_with(
         scroll(
-            32,
+            72,
             ux! { View { gap: 24,
                 {Style::Headline.say("Ustawienia")}
                 {section("Samochód i instalacja", "", ux! {
                     View {
                         padding: 16,
                         gap: 12,
-                        {text_field("Samochód", form.car, "np. Mini Cooper", false)}
+                        {text_field("Samochód", form.car, "np. Skoda Octavia", false)}
                         {number("Koszt instalacji", form.install_cost, "zł", "np. 4300")}
-                        {toggle("Znam datę montażu", "", form.knows_date)}
+                        {toggle("Znam datę montażu", "", Switch::new().value(form.knows_date))}
                         if form.knows_date.get() {
                             {moment("Data montażu", form.install_date, true)}
                         }
@@ -193,9 +207,6 @@ pub fn settings() -> impl IntoView {
                         .whole()
                         .hint("Ile ostatnich pełnych pomiarów bierze prognoza „ostatnie tankowania” (2–50)."),
                 ))}
-                if changed.get() {
-                    {action(Kind::Lpg, icons::CHECK, "Zapisz ustawienia", save)}
-                }
                 {section("Dane i kopia zapasowa", "", data_and_backup())}
                 {section("Pulpit", "", padded(16).child(dashboard_parts()))}
                 {section("Wygląd", "", padded(12).child(segmented(
@@ -217,14 +228,28 @@ pub fn settings() -> impl IntoView {
                         {action(Kind::Tonal, shapes::FLASK, "Symulator cen", open_simulator)}
                     }
                 })}
-                {Style::Caption
-                    .say("Zwrot LPG · działa offline · format eksportu lpgtracker-csv v1")
-                    .color(MUTED)
-                    .align(Align::Center)}
+                {section("Bezpieczeństwo", "", padded(12).child(lock::switch()))}
+                {section("O aplikacji", "", about())}
             } },
         ),
-        false,
+        vec![save_bar.into_view()],
     )
+}
+
+fn about() -> Vec<Node> {
+    let store = use_store();
+    let clear = move || {
+        let message = "Znikną wszystkie wpisy, ustawienia i kopia wewnątrz aplikacji. Tego nie da się cofnąć. Najpierw wyeksportuj plik CSV, jeśli dane mogą się jeszcze przydać.";
+        ask("Usunąć wszystkie dane?", message.into(), "Usuń wszystko", move || store.clear());
+    };
+    let info = app_info();
+    lined([
+        fact("Prywatność", "").on_click(open_privacy).into_view(),
+        fact("Zgłoś problem", "").on_click(|| open_url(ISSUES_URL)).into_view(),
+        fact("Licencje", "").on_click(open_licenses).into_view(),
+        fact("Usuń wszystkie dane", "").on_click(clear).into_view(),
+        fact("Wersja", format!("{} ({})", info.version, info.build)).into_view(),
+    ])
 }
 
 fn data_and_backup() -> Vec<Node> {
@@ -237,6 +262,10 @@ fn data_and_backup() -> Vec<Node> {
             Ok(false) => {}
             Err(error) => failed(error),
         });
+    };
+    let report = move || match Report::new(&store.peek(), now()).pdf() {
+        Ok(file) => share_file("zwrot-lpg.pdf", "application/pdf", file),
+        Err(error) => store.complain(format!("Nie udało się zrobić raportu: {error}")),
     };
     let choose = move || {
         Folders::pick().then(move |folder| {
@@ -253,10 +282,11 @@ fn data_and_backup() -> Vec<Node> {
     vec![
         padded(12)
             .child(Style::Body.say(
-                "Dane leżą tylko w tym telefonie, w zwykłej, nieszyfrowanej bazie. Eksport CSV przenosi całą historię i ustawienia na inny telefon.",
+                "Historia jest tylko w tym telefonie. Plik CSV zawiera całość i da się go wczytać z powrotem, a raport PDF jest do czytania i druku.",
             ))
             .child(action(Kind::Filled, icons::SHARE, "Eksportuj CSV i udostępnij", share))
             .child(action(Kind::Tonal, shapes::FOLDER, "Zapisz plik CSV", save))
+            .child(action(Kind::Tonal, shapes::DOCUMENT, "Raport PDF", report))
             .child(action(Kind::Tonal, shapes::DOWNLOAD, "Importuj z pliku CSV", open_import))
             .into_view(),
         hairline().into_view(),
@@ -266,7 +296,7 @@ fn data_and_backup() -> Vec<Node> {
                 gap: 12,
                 {Style::Strong.say("Automatyczna kopia")}
                 {Style::Caption
-                    .say("Po każdej zmianie zapisuję plik lpgtracker-kopia.csv we wskazanym folderze. Przetrwa nawet awarię aplikacji i da się go otworzyć w arkuszu albo pokazać asystentowi AI.")
+                    .say("Po każdej zmianie zapisuję plik lpgtracker-kopia.csv we wskazanym folderze. Przetrwa nawet awarię aplikacji i da się go otworzyć w arkuszu.")
                     .color(MUTED)}
                 {Style::Body.text().text_with(move || {
                     if folder.get().is_some() { "Folder kopii wybrany" } else { "Folder kopii nie jest wybrany" }
@@ -300,24 +330,17 @@ fn data_and_backup() -> Vec<Node> {
 fn dashboard_parts() -> Vec<Node> {
     let store = use_store();
     let part = |(id, label): (&'static str, &'static str)| {
-        let shown = move |settings: &Settings| !settings.dashboard_hidden.iter().any(|own| own == id);
-        let visible = signal(shown(&store.settings()));
-        effect(move || visible.set(shown(&store.settings())));
-        effect(move || {
-            let wanted = visible.get();
-            if wanted != shown(&store.peek().data.settings) {
-                store.update_settings(
-                    move |settings| {
-                        settings.dashboard_hidden.retain(|own| own != id);
-                        if !wanted {
-                            settings.dashboard_hidden.push(id.into());
-                        }
-                    },
-                    || {},
-                );
-            }
-        });
-        toggle(label, "", visible).into_view()
+        let shown = move || !store.settings().dashboard_hidden.iter().any(|own| own == id);
+        let show = move |wanted: bool| {
+            let change = move |settings: &mut Settings| {
+                settings.dashboard_hidden.retain(|own| own != id);
+                if !wanted {
+                    settings.dashboard_hidden.push(id.into());
+                }
+            };
+            store.update_settings(change, || {});
+        };
+        toggle(label, "", Switch::new().checked_with(shown).on_change(show)).into_view()
     };
     DASHBOARD_PARTS.into_iter().map(part).collect()
 }

@@ -8,7 +8,9 @@
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq)]
+/// The fields of an entry are the columns of its table, under the same names and in the
+/// same order.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LpgFill {
     pub id: String,
     pub at: i64,
@@ -37,7 +39,7 @@ impl LpgFill {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PetrolPurchase {
     pub id: String,
     pub at: i64,
@@ -50,7 +52,6 @@ pub struct PetrolPurchase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
 pub enum ThemeChoice {
     #[default]
     System,
@@ -58,10 +59,10 @@ pub enum ThemeChoice {
     Dark,
 }
 
-/// Every field is one row of the `settings` table, under its camelCase name.
+/// Every field is one row of the `settings` table, under its name here.
 /// Do not rename them: databases on phones use these names.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(default)]
 pub struct Settings {
     pub car_name: String,
     pub install_cost_gr: i64,
@@ -78,17 +79,19 @@ pub struct Settings {
     pub recent_window: i64,
     /// The folder that receives the automatic CSV backup, as the platform names it.
     pub backup_dir_uri: Option<String>,
+    /// Whether the app asks for a face, a finger or the code of the phone.
+    pub locks: bool,
     pub dashboard_hidden: Vec<String>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            car_name: "Mini Cooper R50".into(),
-            install_cost_gr: 430_000,
+            car_name: String::new(),
+            install_cost_gr: 0,
             install_date: None,
-            ref_consumption_ml100: 8300,
-            tank_capacity_ml: Some(80_000),
+            ref_consumption_ml100: 0,
+            tank_capacity_ml: None,
             tank_fill_pct: 80,
             last_lpg_price_milli: None,
             last_petrol_price_milli: None,
@@ -96,6 +99,7 @@ impl Default for Settings {
             theme: ThemeChoice::System,
             recent_window: 5,
             backup_dir_uri: None,
+            locks: false,
             dashboard_hidden: Vec::new(),
         }
     }

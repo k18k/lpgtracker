@@ -16,6 +16,8 @@ pub mod shapes {
     pub const FLASK: &str = "M9 3h6 M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3 M7.5 15h9";
     pub const FOLDER: &str = "M3 6a1 1 0 0 1 1-1h5l2 2.5h9a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z";
     pub const DOWNLOAD: &str = "M12 3v12 M7 10l5 5 5-5 M5 17v3h14v-3";
+    pub const LOCK: &str = "M6 11h12v9H6Z M8.500 11V7.500a3.500 3.500 0 0 1 7 0V11 M12 14.500v2";
+    pub const DOCUMENT: &str = "M6 3h8l4 4v14H6Z M14 3v4h4 M9 12h6 M9 16h6";
     pub const RISING: &str = "M6 18 18 6 M9 6h9v9";
     pub const FALLING: &str = "M6 6l12 12 M18 9v9H9";
 }
@@ -52,6 +54,18 @@ pub fn lined(items: impl IntoIterator<Item = Node>) -> Vec<Node> {
         lined.push(item);
     }
     lined
+}
+
+/// How long the look of a choice takes to change, in milliseconds.
+const CHANGE: u32 = 160;
+
+/// Lets cards come one after the other, the first ones only.
+pub fn one_by_one(cards: Vec<Node>) -> Vec<Node> {
+    let come = |(index, card): (usize, Node)| {
+        let time = 220 + 70 * index.min(4) as u32;
+        View::new().appear(Appear::Rise).animate(time).child(card).into_view()
+    };
+    cards.into_iter().enumerate().map(come).collect()
 }
 
 // --- Buttons ------------------------------------------------------------
@@ -97,11 +111,13 @@ pub fn action(kind: Kind, path: &str, label: impl Into<String>, on_click: impl F
 /// A small choice that is on or off.
 pub fn chip(label: &str, selected: impl Fn() -> bool + Copy + 'static, on_click: impl Fn() + 'static) -> View {
     View::new()
-        .padding(9)
-        .corner_radius(8)
+        .padding_x(14)
+        .padding_y(9)
+        .corner_radius(20)
         .border(1)
         .border_color_with(move || if selected() { Color::Text } else { HAIRLINE })
         .background_with(move || if selected() { Color::Text } else { Color::Background })
+        .animate(CHANGE)
         .selected_with(selected)
         .child(Style::Label.say(label).color_with(move || if selected() { Color::Background } else { Color::Text }))
         .on_click(move || {
@@ -136,17 +152,19 @@ pub fn segmented<T: Copy + PartialEq + 'static>(
     selected: impl Fn() -> T + Copy + 'static,
     on_select: impl Fn(T) + Clone + 'static,
 ) -> Row {
-    let mut row = Row::new().corner_radius(14).border(1);
+    let mut row = Row::new().padding(4).gap(4).corner_radius(14).background(SURFACE_ALT);
     for Segment { value, label, badge } in segments {
         let on_select = on_select.clone();
         let mut segment = Row::new()
             .grow(1)
-            .padding(12)
+            .padding(10)
+            .corner_radius(10)
             .gap(if badge.is_some() { 8 } else { 0 })
             .align(Align::Center)
             .justify(Justify::Center)
             .selected_with(move || selected() == value)
-            .background_with(move || if selected() == value { SURFACE_ALT } else { Color::Background })
+            .background_with(move || if selected() == value { Color::Surface } else { SURFACE_ALT })
+            .animate(CHANGE)
             .on_click(move || {
                 if selected() != value {
                     haptic();
@@ -274,23 +292,28 @@ pub fn note(tone: Tone, text: impl Into<String>) -> Row {
 
 /// The dark sign that holds the panels.
 pub fn pylon(panels: impl IntoView) -> View {
-    View::new().padding(6).gap(6).corner_radius(14).background(PYLON).child(panels)
+    View::new().padding(8).gap(8).corner_radius(24).background(PYLON).child(panels)
 }
 
 pub fn panel() -> View {
-    View::new().padding(16).gap(4).corner_radius(8).background(PANEL)
+    View::new().padding(16).gap(4).corner_radius(18).background(PANEL)
 }
 
 // --- Screens ------------------------------------------------------------
 
 /// A whole screen: its content and, above it, messages and the main action.
 pub fn page(content: impl IntoView, with_action: bool) -> Layers {
-    let store = use_store();
-    let refuel = with_action.then(|| {
+    let refuel = || {
         let button =
             action(Kind::Lpg, icons::PLUS, "Tankuj", || crate::screens::open_entry(crate::screens::Entry::New));
-        Row::new().child(stretch()).child(button).into_view()
-    });
+        Row::new().child(stretch()).child(button.corner_radius(28)).into_view()
+    };
+    page_with(content, with_action.then(refuel).into_iter().collect())
+}
+
+/// A screen with `floating` over the end of its content.
+pub fn page_with(content: impl IntoView, floating: Vec<Node>) -> Layers {
+    let store = use_store();
     ux! {
         Layers {
             background: Color::Background,
@@ -302,7 +325,7 @@ pub fn page(content: impl IntoView, with_action: bool) -> Layers {
                 if let Some(toast) = store.toast.get() {
                     {message(store, toast)}
                 }
-                {refuel.into_iter().collect::<Vec<Node>>()}
+                {floating}
             }
         }
     }
@@ -314,11 +337,12 @@ fn message(store: Store, toast: crate::data::store::Toast) -> Row {
         .padding(16)
         .gap(12)
         .align(Align::Center)
-        .corner_radius(8)
+        .corner_radius(14)
         .background(PYLON)
         .border(1)
         .border_color(SEAM)
         .appear(Appear::Rise)
+        .disappear(Appear::Fade)
         .child(Style::Body.say(toast.message).color(color).grow(1));
     let Some(undo) = toast.undo else { return bar };
     let label = Style::Label.say("Cofnij").font_size(15).weight(Weight::Semibold).color(LPG);

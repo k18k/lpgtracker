@@ -13,3 +13,6 @@
 # Local settings
 .env*.local
 .DS_Store
+
+# The database of the server on the branch feature/fullstack
+/data/

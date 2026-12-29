@@ -1,4 +1,4 @@
-//! The totem: what LPG has saved so far and how far payback is.
+//! The dashboard: what LPG has saved so far and how far payback is.
 
 use std::rc::Rc;
 
@@ -11,7 +11,7 @@ use crate::domain::forecast::{Basis, Confidence, Forecast};
 use crate::domain::format::*;
 use crate::domain::ledger::FillRole;
 use crate::domain::periods::{cumulative_series, milestones};
-use crate::ui::drawing::{Figure, figure, payback_track, share_bar};
+use crate::ui::drawing::{Figure, dial, figure, share_bar};
 use crate::ui::labels::{confidence, km_distance, km_estimate, lpg_serial, months_estimate};
 use crate::ui::parts::*;
 use crate::ui::theme::*;
@@ -35,7 +35,7 @@ pub fn dashboard() -> impl IntoView {
                 {totem()}
                 match (store.get(), store.basis.get()) {
                     (now, basis) => {
-                        View { gap: 24, {cards(&now, basis)} }
+                        View { gap: 24, {one_by_one(cards(&now, basis))} }
                     }
                 }
             } },
@@ -52,11 +52,11 @@ fn totem() -> View {
     let headline = move || {
         let net = store.get().totals.net_gr;
         if forecast.get().paid_back {
-            "Instalacja spłacona. Zaoszczędziłeś"
+            "Instalacja spłacona. Oszczędność"
         } else if net < 0 {
-            "Na razie jesteś na minusie"
+            "Na razie na minusie"
         } else {
-            "Zaoszczędziłeś na paliwie"
+            "Oszczędność na paliwie"
         }
     };
     let saved = move || {
@@ -68,10 +68,8 @@ fn totem() -> View {
             color: if net < 0 { LOSS_ON_PYLON } else { ON_PYLON },
         }
     };
-    let track = move || {
-        let now = store.get();
-        (now.totals.net_gr, now.data.settings.install_cost_gr)
-    };
+    let share = move || store.get().totals.progress_bp as f64 / 10_000.0;
+    let dial_name = move || format!("Zwrot kosztu instalacji: {}", fmt_percent(store.get().totals.progress_bp, 0));
     let progress = move || format!("{} zwrotu", fmt_percent(store.get().totals.progress_bp, 2));
     let goal = move || {
         let totals = store.get().totals.clone();
@@ -120,7 +118,7 @@ fn totem() -> View {
             View {
                 padding: 16,
                 gap: 4,
-                corner_radius: 8,
+                corner_radius: 18,
                 background: PANEL,
                 {Style::Label.text().color(ON_PYLON_MUTED).text_with(headline)}
                 {figure(68.0, saved)}
@@ -128,7 +126,7 @@ fn totem() -> View {
                     {Style::Label.say(text).color(if gain { LPG } else { LOSS_ON_PYLON })}
                 }
                 {space(12)}
-                {payback_track(track)}
+                {dial(share, dial_name)}
                 Row {
                     gap: 8,
                     align: Align::Center,
@@ -333,9 +331,9 @@ fn comparison(now: &Snapshot) -> View {
     };
     let reference = fmt_consumption((now.data.settings.ref_consumption_ml100 + 5) / 10);
     padded(12)
-        .child(bar("Gdybyś jeździł tylko na benzynie", totals.hypo_gr, vec![(totals.hypo_gr, MUTED)]))
+        .child(bar("Ta sama trasa na benzynie", totals.hypo_gr, vec![(totals.hypo_gr, MUTED)]))
         .child(bar(
-            "Zapłaciłeś (LPG + dokupiona benzyna)",
+            "Zapłacono (LPG + dokupiona benzyna)",
             paid,
             vec![(totals.lpg_counted_gr, LPG), (totals.petrol_gr, PETROL)],
         ))

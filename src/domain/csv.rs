@@ -541,8 +541,9 @@ pub fn plan_import(existing: &Dataset, parsed: &ParsedCsv, mode: ImportMode) -> 
     };
     parsed.settings.apply(&mut settings);
     settings.onboarded = true;
-    // Belongs to this phone; never taken from a file.
+    // These belong to this phone; never taken from a file.
     settings.backup_dir_uri = existing.settings.backup_dir_uri.clone();
+    settings.locks = existing.settings.locks;
 
     let mut plan = ImportPlan {
         mode,

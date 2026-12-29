@@ -1,9 +1,11 @@
 //! The screens and how to get from one to another.
 
+mod about;
 mod dashboard;
 mod entry;
 mod history;
 mod import;
+mod lock;
 mod lpg;
 mod onboarding;
 mod petrol;
@@ -72,6 +74,14 @@ pub fn open_import() {
     push("Import danych", import::import);
 }
 
+pub fn open_privacy() {
+    push("Prywatność", about::privacy);
+}
+
+pub fn open_licenses() {
+    push("Licencje", about::licenses);
+}
+
 pub fn open_simulator() {
     push("Symulator cen", simulator::simulator);
 }
@@ -96,6 +106,8 @@ pub fn App() -> impl IntoView {
     });
     let store = Store::open();
     provide_context(store);
+    keep_splash_while(move || store.phase.get() == Phase::Loading);
+    lock::install(store);
     let tab = signal(0_usize);
     provide_context(Tabbed(tab));
     routes(
