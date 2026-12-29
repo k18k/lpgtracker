@@ -55,7 +55,7 @@ pub fn simulator() -> impl IntoView {
                                 .gap(4)
                                 .child(number("Spalanie LPG", consumption, "l/100", "np. 9,8"))
                                 .child(Style::Caption.say(known).color(MUTED)),
-                            number("Spalanie benzyny", reference, "l/100", "np. 8,3"),
+                            number("Spalanie benzyny", reference, "l/100", "np. 7,5"),
                         )}
                         match result.get() {
                             Some(result) => { {answer(result, habit)} }

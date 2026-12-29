@@ -343,7 +343,7 @@ mod tests {
 
     #[test]
     fn ticks_are_round_and_cover_the_values() {
-        assert_eq!(nice_ticks(0.0, 430_000.0, 4.0), [0.0, 200_000.0, 400_000.0, 600_000.0]);
+        assert_eq!(nice_ticks(0.0, 450_000.0, 4.0), [0.0, 200_000.0, 400_000.0, 600_000.0]);
         assert_eq!(nice_ticks(-120.0, 90.0, 4.0), [-200.0, -100.0, 0.0, 100.0]);
         assert_eq!(nice_ticks(5.0, 5.0, 4.0).first(), Some(&2.0));
         assert_eq!(nice_ticks(0.0, 0.0, 3.0), [-0.5, 0.0, 0.5]);

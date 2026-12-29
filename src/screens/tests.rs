@@ -223,9 +223,9 @@ fn fill(id: &str, days_ago: i64, trip_km: Option<i64>, volume_ml: i64, cost_gr: 
 fn history() -> Dataset {
     Dataset {
         settings: Settings {
-            car_name: "Mini Cooper R50".into(),
-            install_cost_gr: 430_000,
-            ref_consumption_ml100: 8300,
+            car_name: "Rodzinne kombi".into(),
+            install_cost_gr: 360_000,
+            ref_consumption_ml100: 7500,
             tank_capacity_ml: Some(80_000),
             onboarded: true,
             last_lpg_price_milli: Some(3190),
@@ -268,11 +268,11 @@ fn a_new_owner_goes_through_the_introduction_and_starts_with_a_full_tank() {
     phone.tap("Dalej");
     phone.sees("Samochód i instalacja");
     phone.write("np. Skoda Octavia", "Skoda Octavia");
-    phone.write("np. 4300", "3900,50");
-    phone.write("np. 8,3", "7,9");
+    phone.write("np. 3600", "3900,50");
+    phone.write("np. 7,5", "7,9");
     phone.tap("Dalej");
     phone.sees("Ceny i zbiornik");
-    phone.write("np. 80", "80");
+    phone.write("np. 60", "80");
     phone.sees("Do pełna wejdzie ok. 64 l.");
     // The price of petrol is needed.
     phone.tap("Dalej");
@@ -295,8 +295,8 @@ fn a_history_in_a_file_opens_the_import() {
     let phone = Phone::start();
     phone.tap("Zaczynamy");
     phone.write("np. Skoda Octavia", "Skoda Octavia");
-    phone.write("np. 4300", "4300");
-    phone.write("np. 8,3", "7,9");
+    phone.write("np. 3600", "3600");
+    phone.write("np. 7,5", "7,9");
     phone.tap("Dalej");
     phone.write("np. 6,49", "6,59");
     phone.tap("Dalej");
@@ -479,10 +479,10 @@ fn settings_are_checked_previewed_and_saved() {
     let phone = phone_with(&history());
     phone.open("settings");
     phone.sees_no("Zapisz ustawienia");
-    phone.write("np. 8,3", "0");
+    phone.write("np. 7,5", "0");
     phone.tap("Zapisz ustawienia");
     phone.sees("Popraw pola");
-    phone.write("np. 8,3", "9");
+    phone.write("np. 7,5", "9");
     phone.sees("Po zapisaniu oszczędności zmienią się z");
     phone.tap("Zapisz ustawienia");
     phone.sees("Zapisano ustawienia. Wyniki przeliczone.");

@@ -162,9 +162,9 @@ fn car(form: SettingsForm) -> View {
         .child(Style::Headline.say("Samochód i instalacja"))
         .child(text_field("Samochód", form.car, "np. Skoda Octavia", false))
         .child(
-            number("Koszt instalacji LPG", form.install_cost, "zł", "np. 4300").hint("Kwota, która ma się zwrócić."),
+            number("Koszt instalacji LPG", form.install_cost, "zł", "np. 3600").hint("Kwota, która ma się zwrócić."),
         )
-        .child(number("Spalanie benzyny (punkt odniesienia)", form.reference, "l/100 km", "np. 8,3").hint(
+        .child(number("Spalanie benzyny (punkt odniesienia)", form.reference, "l/100 km", "np. 7,5").hint(
             "Ile spalałby samochód na samej benzynie. Na tej podstawie liczę, ile kosztowałaby jazda bez LPG. Zmienisz to w każdej chwili, a historia się przeliczy.",
         ))
         .child(toggle("Znam datę montażu", "", Switch::new().value(form.knows_date)))
@@ -196,7 +196,7 @@ fn prices(form: SettingsForm) -> View {
             priced(Fuel::Petrol, number("Cena benzyny", form.petrol_price, "zł/l", "np. 6,49")),
         ))
         .child(pair(
-            number("Zbiornik LPG", form.tank, "l", "np. 80"),
+            number("Zbiornik LPG", form.tank, "l", "np. 60"),
             number("Napełnienie", form.fill_pct, "%", "np. 80%").whole(),
         ))
         .child(Style::Caption.text().color(MUTED).text_with(capacity))

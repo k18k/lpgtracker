@@ -64,12 +64,12 @@ fn petrol(on: i64, cost_gr: i64) -> PetrolPurchase {
     }
 }
 
-/// The settings of the owner's car, for the numbers they have checked.
+/// The settings of a made-up car, for numbers checked by hand.
 fn car() -> Settings {
     Settings {
-        car_name: "Mini Cooper R50".into(),
-        install_cost_gr: 430_000,
-        ref_consumption_ml100: 8300,
+        car_name: "Rodzinne kombi".into(),
+        install_cost_gr: 360_000,
+        ref_consumption_ml100: 7500,
         tank_capacity_ml: Some(80_000),
         onboarded: true,
         ..Default::default()
@@ -138,7 +138,7 @@ mod money_and_format {
         assert_eq!(to_plain_decimal(14_000, 2), "140.00");
         assert_eq!(to_plain_decimal(5, 3), "0.005");
         assert_eq!(to_plain_decimal(-1234, 2), "-12.34");
-        assert_eq!(to_plain_decimal(182_345, 0), "182345");
+        assert_eq!(to_plain_decimal(123_456, 0), "123456");
     }
 
     #[test]
@@ -147,10 +147,10 @@ mod money_and_format {
         assert_eq!(plain(zl(123_456)), "1234,56 zł");
         assert_eq!(plain(zl(1_234_567)), "12 345,67 zł");
         assert_eq!(plain(zl(123_456_789)), "1 234 567,89 zł");
-        assert_eq!(plain(zl(-7987)), "-79,87 zł");
-        assert_eq!(plain(zl_signed(7987)), "+79,87 zł");
+        assert_eq!(plain(zl(-5579)), "-55,79 zł");
+        assert_eq!(plain(zl_signed(5579)), "+55,79 zł");
         assert_eq!(plain(zl_signed(0)), "0,00 zł");
-        assert_eq!(plain(zl_round(430_050)), "4301 zł");
+        assert_eq!(plain(zl_round(360_050)), "3601 zł");
     }
 
     #[test]
@@ -168,8 +168,8 @@ mod money_and_format {
     fn prepares_input_strings() {
         assert_eq!(to_input(Some(3490), 3, 0), "3,49");
         assert_eq!(to_input(Some(3000), 3, 2), "3,00");
-        assert_eq!(to_input(Some(8300), 3, 0), "8,3");
-        assert_eq!(to_input(Some(430_000), 2, 0), "4300");
+        assert_eq!(to_input(Some(7500), 3, 0), "7,5");
+        assert_eq!(to_input(Some(360_000), 2, 0), "3600");
         assert_eq!(to_input(None, 3, 0), "");
     }
 
@@ -191,7 +191,7 @@ mod money_and_format {
 mod ledger {
     use super::*;
 
-    /// Owner's reference case: 450 km, 40 l at 3,50, petrol 6,69, reference 8,3 l/100 km.
+    /// Reference case: 450 km, 40 l at 3,50, petrol 6,69, reference 7,5 l/100 km.
     fn reference_case() -> Dataset {
         dataset(vec![LpgFill { volume_ml: 38_000, cost_gr: 13_300, ..start() }, fill("b", 7)], vec![])
     }
@@ -204,10 +204,10 @@ mod ledger {
         assert_eq!(iv.lpg_cost_gr, 14_000);
         assert_eq!(iv.consumption_cl100, 889);
         assert_eq!(iv.lpg_cost_per100_gr, 3111);
-        assert_eq!(iv.hypo_gr, 24_987);
-        assert_eq!(iv.gross_gr, 10_987);
-        assert_eq!(iv.hypo_per100_gr, 5553);
-        assert_eq!(iv.saving_pct_bp, 4397);
+        assert_eq!(iv.hypo_gr, 22_579);
+        assert_eq!(iv.gross_gr, 8579);
+        assert_eq!(iv.hypo_per100_gr, 5018);
+        assert_eq!(iv.saving_pct_bp, 3799);
     }
 
     #[test]
@@ -215,7 +215,7 @@ mod ledger {
         let mut data = reference_case();
         data.petrol.push(petrol(3, 3000));
         let t = totals(&data);
-        assert_eq!((t.gross_gr, t.petrol_gr, t.net_gr), (10_987, 3000, 7987));
+        assert_eq!((t.gross_gr, t.petrol_gr, t.net_gr), (8579, 3000, 5579));
         assert_eq!(t.measured_distance_m, 450_000);
         assert_eq!(build_ledger(&data).intervals[0].petrol_gr, 3000);
     }
@@ -229,15 +229,15 @@ mod ledger {
     #[test]
     fn handles_no_entries() {
         let t = totals(&dataset(vec![], vec![]));
-        assert_eq!((t.net_gr, t.remaining_gr, t.progress_bp, t.consumption_cl100), (0, 430_000, 0, None));
+        assert_eq!((t.net_gr, t.remaining_gr, t.progress_bp, t.consumption_cl100), (0, 360_000, 0, None));
     }
 
     #[test]
     fn keeps_negative_savings_visible() {
         let t = totals(&dataset(vec![start(), fill("b", 5)], vec![petrol(2, 50_000)]));
-        assert_eq!(t.net_gr, 10_987 - 50_000);
+        assert_eq!(t.net_gr, 8579 - 50_000);
         assert!(t.progress_bp < 0);
-        assert_eq!(t.remaining_gr, 430_000 + 50_000 - 10_987);
+        assert_eq!(t.remaining_gr, 360_000 + 50_000 - 8579);
         assert_eq!(t.balance_gr, -t.remaining_gr);
     }
 
@@ -246,7 +246,7 @@ mod ledger {
         let mut data = dataset(vec![start(), fill("b", 5)], vec![]);
         data.settings.install_cost_gr = 5000;
         let t = totals(&data);
-        assert_eq!((t.progress_bp, t.remaining_gr, t.balance_gr), (21_974, 0, 5987));
+        assert_eq!((t.progress_bp, t.remaining_gr, t.balance_gr), (17_158, 0, 3579));
     }
 
     #[test]
@@ -267,8 +267,8 @@ mod ledger {
         let first = LpgFill { full: false, trip_m: Some(100_000), petrol_price_milli: 6000, ..fill("p", 2) };
         let second = LpgFill { trip_m: Some(100_000), petrol_price_milli: 7000, ..fill("c", 4) };
         let ledger = build_ledger(&dataset(vec![start(), first, second], vec![]));
-        // 100 km * 8.3 l/100 * 6.00 + 100 km * 8.3 * 7.00 = 49.80 + 58.10
-        assert_eq!(ledger.intervals[0].hypo_gr, 10_790);
+        // 100 km * 7.5 l/100 * 6.00 + 100 km * 7.5 * 7.00 = 45.00 + 52.50
+        assert_eq!(ledger.intervals[0].hypo_gr, 9750);
         assert_eq!(ledger.intervals[0].petrol_price_milli, 6500);
     }
 
@@ -343,9 +343,9 @@ mod ledger {
         }
         let data = dataset(fills, vec![]);
         let ledger = build_ledger(&data);
-        // Per interval: 100.1 km * 8.3 * 6.695 / 100 = 55.6240685 zł.
-        assert_eq!(ledger.intervals.iter().map(|i| i.hypo_gr).sum::<i64>(), 3 * 5562);
-        assert_eq!(totals(&data).hypo_gr, 16_687); // 166.8722055 zł, rounded once
+        // Per interval: 100.1 km * 7.5 * 6.695 / 100 = 50.2627125 zł.
+        assert_eq!(ledger.intervals.iter().map(|i| i.hypo_gr).sum::<i64>(), 3 * 5026);
+        assert_eq!(totals(&data).hypo_gr, 15_079); // 150.7881375 zł, rounded once
     }
 
     #[test]
@@ -405,12 +405,12 @@ mod forecast {
     fn little_data_is_low_confidence() {
         let f = forecast(&history(1), Basis::All);
         assert_eq!(f.confidence, Confidence::Low);
-        // 109.87 zł per 450 km = 24.415 gr/km; 4300 - 109.87 = 4190.13 zł
+        // 85.79 zł per 450 km = 19.064 gr/km; 3600 - 85.79 = 3514.21 zł
         let base = f.base.unwrap();
-        close(base.gr_per_km, 24.415, 0.005);
-        close(base.remaining_km.unwrap(), 419_013.0 / 24.4156, 5.0);
+        close(base.gr_per_km, 19.064, 0.005);
+        close(base.remaining_km.unwrap(), 351_421.0 / 19.0639, 5.0);
         assert_eq!((f.optimistic, f.rough_months), (None, None));
-        assert_eq!(f.projections, [(1000, 24_416), (5000, 122_079), (10_000, 244_159)]);
+        assert_eq!(f.projections, [(1000, 19_064), (5000, 95_319), (10_000, 190_639)]);
     }
 
     #[test]
@@ -418,7 +418,7 @@ mod forecast {
         let mut data = history(6);
         data.petrol = vec![petrol(12, 3000), petrol(26, 3000), petrol(40, 3000)];
         let f = forecast(&data, Basis::All);
-        close(f.all.unwrap().gr_per_km, (6.0 * 10_987.15 - 9000.0) / 2700.0, 0.001);
+        close(f.all.unwrap().gr_per_km, (6.0 * 8578.75 - 9000.0) / 2700.0, 0.001);
         assert_eq!(f.confidence, Confidence::Medium);
         assert!(f.rough_months.is_some());
     }
@@ -471,14 +471,14 @@ mod forecast {
             lpg_price_milli: 3500,
             petrol_price_milli: 6690,
             lpg_consumption_cl100: 889,
-            ref_consumption_ml100: 8300,
+            ref_consumption_ml100: 7500,
             petrol_per100_gr: 0.0,
-            remaining_gr: 430_000,
+            remaining_gr: 360_000,
         };
         let r = simulate(input);
         close(r.lpg_per100_gr, 3111.5, 0.05);
-        close(r.petrol_only_per100_gr, 5552.7, 0.05);
-        close(r.remaining_km.unwrap(), 430_000.0 / (5552.7 - 3111.5) * 100.0, 5.0);
+        close(r.petrol_only_per100_gr, 5017.5, 0.05);
+        close(r.remaining_km.unwrap(), 360_000.0 / (5017.5 - 3111.5) * 100.0, 5.0);
         assert_eq!(simulate(SimulationInput { lpg_price_milli: 9000, ..input }).remaining_km, None);
     }
 }
@@ -553,7 +553,7 @@ mod periods {
         let months = monthly_buckets(&build_ledger(&data), None, now());
         assert_eq!(months.len(), 4);
         assert!(months[1].stats.empty);
-        assert_eq!(months[3].stats.gross_gr, 10_987);
+        assert_eq!(months[3].stats.gross_gr, 8579);
     }
 
     #[test]
@@ -561,11 +561,11 @@ mod periods {
         let mut data = history(2);
         data.petrol.push(petrol(3, 3000));
         let series = cumulative_series(&build_ledger(&data));
-        assert_eq!(series.iter().map(|p| p.net_gr).collect::<Vec<_>>(), [0, -3000, 7987, 2 * 10_987 - 3000]);
-        let marks = milestones(&series, 430_000);
-        // After day 7 the balance is 79,87 zł; 100 zł is crossed on day 14.
+        assert_eq!(series.iter().map(|p| p.net_gr).collect::<Vec<_>>(), [0, -3000, 5579, 2 * 8579 - 3000]);
+        let marks = milestones(&series, 360_000);
+        // After day 7 the balance is 55,79 zł; 100 zł is crossed on day 14.
         assert_eq!((marks[0].threshold_gr, marks[0].reached_at), (10_000, Some(day(14))));
-        assert_eq!(marks.iter().find(|m| m.threshold_gr == 430_000).unwrap().reached_at, None);
+        assert_eq!(marks.iter().find(|m| m.threshold_gr == 360_000).unwrap().reached_at, None);
     }
 
     #[test]
@@ -593,7 +593,7 @@ mod csv {
         let mut data = dataset(
             vec![
                 LpgFill { trip_m: None, note: "Start, pełny bak".into(), ..fill("a", 0) },
-                LpgFill { note: noted.into(), odometer_km: Some(182_345), ..fill("b", 5) },
+                LpgFill { note: noted.into(), odometer_km: Some(123_456), ..fill("b", 5) },
                 LpgFill {
                     full: false,
                     trip_m: Some(123_400),
@@ -614,9 +614,9 @@ mod csv {
                 petrol(8, 5000),
             ],
         );
-        data.settings.car_name = "Mini Cooper R50 „Zielony”".into();
+        data.settings.car_name = "Rodzinne kombi „Zielony”".into();
         data.settings.install_date = Some(day(-30));
-        data.settings.ref_consumption_ml100 = 8350;
+        data.settings.ref_consumption_ml100 = 7550;
         data.settings.last_lpg_price_milli = Some(3499);
         data.settings.theme = ThemeChoice::Dark;
         data.settings.dashboard_hidden = vec!["delta".into(), "balance".into()];
@@ -758,8 +758,8 @@ mod csv {
         assert_eq!(parsed.errors, Vec::<String>::new());
         let data = plan_import(&Dataset::default(), &parsed, ImportMode::Replace).result;
         let ledger = build_ledger(&data);
-        assert_eq!((ledger.intervals[0].consumption_cl100, ledger.intervals[0].hypo_gr), (889, 24_987));
-        assert_eq!((totals(&data).gross_gr, totals(&data).net_gr), (10_987, 7987));
+        assert_eq!((ledger.intervals[0].consumption_cl100, ledger.intervals[0].hypo_gr), (889, 22_579));
+        assert_eq!((totals(&data).gross_gr, totals(&data).net_gr), (8579, 5579));
     }
 }
 

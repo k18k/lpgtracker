@@ -170,12 +170,12 @@ pub fn settings() -> impl IntoView {
                         padding: 16,
                         gap: 12,
                         {text_field("Samochód", form.car, "np. Skoda Octavia", false)}
-                        {number("Koszt instalacji", form.install_cost, "zł", "np. 4300")}
+                        {number("Koszt instalacji", form.install_cost, "zł", "np. 3600")}
                         {toggle("Znam datę montażu", "", Switch::new().value(form.knows_date))}
                         if form.knows_date.get() {
                             {moment("Data montażu", form.install_date, true)}
                         }
-                        {number("Spalanie benzyny (punkt odniesienia)", form.reference, "l/100 km", "np. 8,3")
+                        {number("Spalanie benzyny (punkt odniesienia)", form.reference, "l/100 km", "np. 7,5")
                             .hint("Zmiana przelicza całą historię. Ceny paliw zapisane przy tankowaniach zostają bez zmian.")}
                         if let Some((before, after)) = preview.get() {
                             {note(
@@ -184,7 +184,7 @@ pub fn settings() -> impl IntoView {
                             )}
                         }
                         {pair(
-                            number("Zbiornik LPG", form.tank, "l", "np. 80"),
+                            number("Zbiornik LPG", form.tank, "l", "np. 60"),
                             number("Napełnienie", form.fill_pct, "%", "np. 80%").whole(),
                         )}
                     }

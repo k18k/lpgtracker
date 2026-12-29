@@ -10,7 +10,7 @@ Rust with [Uxide](https://github.com/k18k/uxide): native views, no web view and 
 
 ## Users
 
-Owners of a car with an aftermarket LPG installation, in Poland, who want to know whether it pays off. One car, used at every refuel for years. The first of them drives a Mini Cooper R50 with an installation for 4300 zł.
+Owners of a car with an aftermarket LPG installation, in Poland, who want to know whether it pays off. One car, used at every refuel for years.
 
 ## Product Purpose
 
@@ -42,11 +42,11 @@ Not a generic fuel log. The whole product is built around one cash model: hypoth
 
 ## Brand Commitments
 
-"Zwrot LPG". British racing green with racing yellow, after the car. The dial that shows the payback is also the icon.
+"Zwrot LPG". British racing green with racing yellow. The dial that shows the payback is also the icon.
 
 ## Evidence on Hand
 
-Reference test case from the owner: 450 km, 40 l LPG at 3.50 zł/l, petrol 6.69 zł/l, reference 8.3 l/100 km → LPG cost 140 zł, 8.89 l/100 km, 31.11 zł/100 km, hypothetical petrol 249.87 zł, saving 109.87 zł; with 30 zł of petrol bought, net 79.87 zł. No other real data exists yet; demo data must never be shown as the owner's history.
+Made-up test case: 450 km, 40 l LPG at 3.50 zł/l, petrol 6.69 zł/l, reference 7.5 l/100 km → LPG cost 140 zł, 8.89 l/100 km, 31.11 zł/100 km, hypothetical petrol 225.79 zł, saving 85.79 zł; with 30 zł of petrol bought, net 55.79 zł. Nobody's real data belongs in the repository; demo data must never be shown as the owner's history.
 
 ## Product Principles
 
