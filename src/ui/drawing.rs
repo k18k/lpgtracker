@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 use uxide::Native;
 use uxide::prelude::*;
 
-use super::theme::{LPG, ON_PYLON_MUTED, SEAM, SURFACE_ALT, Style, shades};
-use crate::domain::format::fmt_scaled;
+use super::device::glide;
+use super::theme::{LPG, ON_PYLON, ON_PYLON_MUTED, PYLON, SEAM, SURFACE_ALT, Style, shades};
 
 /// A small text in a picture, with its middle at `y`. It grows with the owner's text
 /// size only as far as there is room.
@@ -50,61 +50,55 @@ pub fn figure(size: f64, content: impl Fn() -> Figure + 'static) -> Native {
         .height((size * 1.1).round())
 }
 
-/// How much one cell stands for, so that the track has at most 50 (4300 zł: 43 cells of 100 zł).
-pub fn cell_value_gr(install_cost_gr: i64) -> i64 {
-    [50, 100, 200, 250, 500, 1000, 2000, 5000]
-        .into_iter()
-        .map(|zl| zl * 100)
-        .find(|cell| install_cost_gr <= cell * 50)
-        .unwrap_or(1_000_000)
-}
-
-/// Payback as a segmented gauge: one lit cell per 100 zł recovered. The gauge ends
-/// at 100%; the true figure is printed next to it.
-pub fn payback_track(content: impl Fn() -> (i64, i64) + Copy + 'static) -> Canvas {
-    let label = move || {
-        let (net_gr, install_cost_gr) = content();
-        let percent = net_gr.clamp(0, install_cost_gr.max(0)) * 100 / install_cost_gr.max(1);
-        format!("Zwrot kosztu instalacji: {percent}%")
-    };
+/// Payback as the dial of a speedometer, with the needle at `share` of the way (from 0
+/// to 1), where it moves gently. `name` is what a screen reader says.
+pub fn dial(share: impl Fn() -> f64 + 'static, name: impl Fn() -> String + 'static) -> Canvas {
+    const HEIGHT: f64 = 168.0;
+    const MARKS: usize = 40;
+    let share = glide(move || share().clamp(0.0, 1.0));
     let shapes = move |size: Size| {
-        let (net_gr, install_cost_gr) = content();
-        let cell = cell_value_gr(install_cost_gr);
-        let cells = ((install_cost_gr + cell - 1) / cell).max(1);
-        let progress = (net_gr as f64 / cell as f64).clamp(0.0, cells as f64);
-        let every = if cells > 30 { 10 } else { 5 };
-        let width = size.width / cells as f64;
+        let share = share.get();
+        let radius = (size.width / 2.0 - 4.0).min(HEIGHT - 20.0);
+        let (x, y) = (size.width / 2.0, radius + 6.0);
+        // A half circle from the left to the right.
+        let at = |share: f64, far: f64| {
+            let angle = std::f64::consts::PI * (1.0 - share);
+            Point { x: x + angle.cos() * far, y: y - angle.sin() * far }
+        };
         let mut shapes = Vec::new();
-        for index in 0..cells {
-            let high = if (index + 1) % every == 0 { 30.0 } else { 26.0 };
-            let bar = |high: f64, color: Color| {
-                Shape::bar(index as f64 * width + 1.0, 30.0 - high, width - 2.0, high).corner_radius(1.5).fill(color)
-            };
-            shapes.push(bar(high, SEAM));
-            let lit = (progress - index as f64).clamp(0.0, 1.0);
-            if lit > 0.0 {
-                shapes.push(bar(high * lit, LPG));
-            }
+        for mark in 0..=MARKS {
+            let place = mark as f64 / MARKS as f64;
+            let main = mark % 10 == 0;
+            let (deep, thick) = if main { (24.0, 4.0) } else { (15.0, 2.5) };
+            let color = if place <= share { LPG } else { SEAM };
+            shapes.push(Shape::line([at(place, radius - deep), at(place, radius)], thick, color));
         }
-        for tick in (every..cells).step_by(every as usize) {
-            let value = fmt_scaled(tick * cell, 2, 0);
-            shapes.push(caption(value, tick as f64 * width, 43.0, Align::Center, ON_PYLON_MUTED));
-        }
+        // The needle gets thinner towards its end.
+        let side = |turn: f64| {
+            let angle = std::f64::consts::PI * (1.0 - share) + turn;
+            Point { x: x + angle.cos() * 7.0, y: y - angle.sin() * 7.0 }
+        };
+        let quarter = std::f64::consts::FRAC_PI_2;
+        shapes.push(Shape::area([side(quarter), at(share, radius - 32.0), side(-quarter)], ON_PYLON));
+        shapes.push(Shape::dot(x, y, 11, ON_PYLON));
+        shapes.push(Shape::dot(x, y, 4, PYLON));
         shapes
     };
-    Canvas::new().height(52).label(label).shapes(shapes)
+    Canvas::new().height(HEIGHT).label(name).shapes(shapes)
 }
 
-/// A horizontal bar whose parts follow each other: (value, color).
+/// A horizontal bar whose parts follow each other: (value, color). It grows to its length.
 pub fn share_bar(label: String, parts: Vec<(i64, Color)>, max: i64) -> Canvas {
+    let grown = glide(|| 1.0);
     let shapes = move |size: Size| {
+        let grown = grown.get();
         let bar = |from: f64, to: f64, color: Color| {
             Shape::bar(from * size.width, 0, (to - from) * size.width, size.height).corner_radius(3).fill(color)
         };
         let mut shapes = vec![bar(0.0, 1.0, SURFACE_ALT)];
         let mut from = 0.0;
         for (value, color) in &parts {
-            let to = (from + (*value).max(0) as f64 / max.max(1) as f64).min(1.0);
+            let to = (from + grown * (*value).max(0) as f64 / max.max(1) as f64).min(1.0);
             if to > from {
                 shapes.push(bar(from, to, *color));
             }

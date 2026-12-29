@@ -64,8 +64,20 @@ fn petrol(on: i64, cost_gr: i64) -> PetrolPurchase {
     }
 }
 
+/// The settings of the owner's car, for the numbers they have checked.
+fn car() -> Settings {
+    Settings {
+        car_name: "Mini Cooper R50".into(),
+        install_cost_gr: 430_000,
+        ref_consumption_ml100: 8300,
+        tank_capacity_ml: Some(80_000),
+        onboarded: true,
+        ..Default::default()
+    }
+}
+
 fn dataset(fills: Vec<LpgFill>, petrol: Vec<PetrolPurchase>) -> Dataset {
-    Dataset { settings: Settings { onboarded: true, ..Default::default() }, fills, petrol }
+    Dataset { settings: car(), fills, petrol }
 }
 
 fn totals(data: &Dataset) -> Totals {
@@ -769,13 +781,13 @@ mod validation {
     }
 
     fn fields(draft: LpgDraft, errors: bool) -> Vec<Field> {
-        let issues = validate_lpg(&draft, &Settings::default());
+        let issues = validate_lpg(&draft, &car());
         issues.into_iter().filter(|i| i.error == errors).map(|i| i.field).collect()
     }
 
     #[test]
     fn a_normal_fill_has_no_issues() {
-        assert_eq!(validate_lpg(&draft(), &Settings::default()), []);
+        assert_eq!(validate_lpg(&draft(), &car()), []);
     }
 
     #[test]

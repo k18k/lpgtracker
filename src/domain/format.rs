@@ -88,11 +88,11 @@ pub fn fmt_consumption(cl100: i64) -> String {
 }
 
 pub fn fmt_percent(basis_points: i64, decimals: usize) -> String {
-    format!("{}{NBSP}%", fmt_scaled(basis_points, 2, decimals))
+    format!("{}%", fmt_scaled(basis_points, 2, decimals))
 }
 
 pub fn fmt_percent_signed(basis_points: i64) -> String {
-    format!("{}{NBSP}%", scaled(basis_points, 2, 0, true))
+    format!("{}%", scaled(basis_points, 2, 0, true))
 }
 
 /// Integer -> plain editable string with decimal comma ("3,49"), trimming trailing zeros past `min`.

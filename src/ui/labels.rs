@@ -30,7 +30,7 @@ pub fn explain_role(role: FillRole) -> &'static str {
             "Od tego pełnego baku liczy się następny pomiar. Paliwo z tego tankowania zostaje w zbiorniku, więc jego koszt nie wchodzi do bilansu oszczędności."
         }
         FillRole::Closing => {
-            "Pełne tankowanie zamyka pomiar od poprzedniego pełnego baku. Ilość LPG z tego (i ewentualnych częściowych) tankowań to dokładnie to, co spaliłeś na tym dystansie."
+            "Pełne tankowanie zamyka pomiar od poprzedniego pełnego baku. Ilość LPG z tego (i ewentualnych częściowych) tankowań to dokładnie to, co samochód spalił na tym dystansie."
         }
         FillRole::Partial => {
             "Tankowanie niepełne. Jego litry, koszt i dystans doliczają się do najbliższego pełnego tankowania."

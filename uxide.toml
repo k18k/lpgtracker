@@ -1,12 +1,12 @@
 [app]
 name = "Zwrot LPG"
 # Phones that have the app know it by this id: it must not change.
-id = "pl.zwrotlpg.app"
-version = "1.0.0"
+id = "pl.zwrotlpg.lpgtracker3"
+version = "3.0.0"
 build = 1
 icon = "assets/images/icon.png"
 platforms = ["ios", "android"]
-scheme = "lpgtracker"
+scheme = "lpgtracker3"
 orientation = "portrait"
 # Dates and system buttons follow the language of the app.
 languages = ["pl"]
@@ -36,6 +36,25 @@ family = "Barlow Condensed"
 weight = 700
 file = "assets/fonts/BarlowCondensed-Bold.ttf"
 
+[splash]
+background = "#0a3a2a"
+dark_background = "#0a3a2a"
+size = 135
+
+[ios.build_settings]
+# Only for iPhones: the App Store would ask for pictures of an iPad too.
+TARGETED_DEVICE_FAMILY = "1"
+
+[ios.info]
+NSFaceIDUsageDescription = "Odblokowuje aplikację, jeśli włączysz blokadę."
+ITSAppUsesNonExemptEncryption = false
+
 [android]
 # The app works offline, and without this permission everybody can see that.
 internet = false
+permissions = ["android.permission.USE_BIOMETRIC"]
+
+[android.signing]
+# The workflow names the real file in UXIDE_KEYSTORE; it is not in the repository.
+keystore = "release.jks"
+alias = "upload"

@@ -2,19 +2,19 @@
 
 ## Platform
 
-android
+Android first, in Google Play. iOS from the same code, for the App Store.
 
 ## Stack
 
-Rust with [Uxide](https://github.com/k18k/uxide): native views, no web view and no JavaScript. Only the rolling number is written in Swift (`ios/`) and Kotlin (`android/`). One app id and one database file since the first version, made with Expo, so updates keep the data. iOS stays compatible but is not the design target.
+Rust with [Uxide](https://github.com/k18k/uxide): native views, no web view and no JavaScript. Only the rolling number and the lock are written in Swift (`ios/`) and Kotlin (`android/`). A version with accounts and a server of one's own waits on the branch `feature/fullstack`. Since version 3 the app has an id of its own, `pl.zwrotlpg.lpgtracker3`; the history of versions 1.x comes over as a CSV file.
 
 ## Users
 
-One person: the owner of a Mini Cooper R50 with an aftermarket LPG installation (cost 4300 zł). Private, single-user, single-car tool used at every refuel for years.
+Owners of a car with an aftermarket LPG installation, in Poland, who want to know whether it pays off. One car, used at every refuel for years. The first of them drives a Mini Cooper R50 with an installation for 4300 zł.
 
 ## Product Purpose
 
-Show, honestly and precisely, how much money the LPG installation actually saves, how much of the 4300 zł investment has been recovered, and how much money and distance remain to break even. Success: the owner logs every refuel in seconds and trusts the numbers enough to stop keeping them anywhere else.
+Show, honestly and precisely, how much money the LPG installation actually saves, how much of its cost has been recovered, and how much money and distance remain to break even. Success: the owner logs every refuel in seconds and trusts the numbers enough to stop keeping them anywhere else.
 
 ## Positioning
 
@@ -25,22 +25,24 @@ Not a generic fuel log. The whole product is built around one cash model: hypoth
 - Ritual: fill LPG to full → reset trip meter → drive → fill to full again → enter trip distance and litres → reset trip again.
 - Entries are made at the pump right after fuelling (one hand, outdoors, sunlight or night) or seated in the car with the receipt and trip meter in front of them.
 - Petrol is bought occasionally (cold start, warm-up); only money and litres are recorded, never distance.
-- Data moves between phones only through a CSV file the owner exports and imports manually.
+- Data moves between phones only through a CSV file the owner exports and imports.
 
 ## Capabilities and Constraints
 
-- Fully offline: no backend, accounts, cloud, analytics, or unnecessary permissions. Local SQLite (the system's).
+- Fully offline: no backend, accounts, ads or analytics, and on Android no permission for the network.
+- An optional lock opens the app with a face, a finger or the code of the phone.
+- Nothing about the car is guessed: name, cost and reference consumption are typed in the introduction.
 - Polish UI, PLN, litres, kilometres, Polish number formatting (decimal comma).
 - Money computed in integer units (grosze) with no cumulative rounding drift; consumption averages are weighted (total litres / total distance).
 - Cash model: petrol purchases are deducted on their purchase date; LPG intervals are attributed to the date of the closing full fill.
 - First fill that starts measurement, partial fills, and gaps never produce a fake consumption interval.
-- Configurable: car name, installation cost, installation date, reference petrol consumption (default 8.3 l/100 km), LPG tank capacity (owner's tank: 80 l gross, ~64 l usable at 80% fill), default fuel prices. Changing the reference consumption recalculates history; historical prices stay with their entries.
-- Data must stay recoverable even if the app crashes or has a critical bug: no encryption anywhere (plain SQLite, plain CSV), and an automatic plain-text CSV backup written after every change to a user-chosen folder outside the app sandbox, readable by a human or an AI without the app.
+- Configurable: car name, installation cost, installation date, reference petrol consumption, LPG tank capacity and how full it gets (80%), default fuel prices. Changing the reference consumption recalculates history; historical prices stay with their entries.
+- Data must stay recoverable even if the app crashes or has a critical bug: no encryption of the data (plain SQLite, plain CSV), and an automatic plain-text CSV backup written after every change to a user-chosen folder outside the app sandbox, readable by a human or an AI without the app.
 - Versioned, documented CSV export/import (settings + all entries, stable IDs, full precision, unambiguous dates), with preview, validation, duplicate detection, merge or replace, transactional apply.
 
 ## Brand Commitments
 
-Working name "LPG Tracker"; the owner allows the app to receive its own name and identity.
+"Zwrot LPG". British racing green with racing yellow, after the car. The dial that shows the payback is also the icon.
 
 ## Evidence on Hand
 

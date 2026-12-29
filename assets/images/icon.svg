@@ -1,18 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- A station's price totem: the LPG tab, two lines of prices and the payback track. -->
+  <!-- The payback dial of the app on racing green. -->
   <!-- The app uses icon.png, 1024×1024: export it again after a change. -->
-  <rect width="1024" height="1024" fill="#0e1726"/>
-  <rect x="160" y="160" width="704" height="704" rx="64" fill="#16233a"/>
-  <g transform="translate(160 160) scale(7.04)">
-    <rect x="22" y="16" width="30" height="13" rx="2.5" fill="#f5b700"/>
-    <rect x="22" y="36" width="56" height="8" rx="2" fill="#f4f6f8"/>
-    <rect x="22" y="49" width="38" height="8" rx="2" fill="#23324c"/>
-    <rect x="22.0000" y="67" width="5.9429" height="17" rx="1.5" fill="#f5b700"/>
-    <rect x="30.3429" y="67" width="5.9429" height="17" rx="1.5" fill="#f5b700"/>
-    <rect x="38.6857" y="67" width="5.9429" height="17" rx="1.5" fill="#f5b700"/>
-    <rect x="47.0286" y="67" width="5.9429" height="17" rx="1.5" fill="#f5b700"/>
-    <rect x="55.3714" y="67" width="5.9429" height="17" rx="1.5" fill="#23324c"/>
-    <rect x="63.7143" y="67" width="5.9429" height="17" rx="1.5" fill="#23324c"/>
-    <rect x="72.0571" y="64" width="5.9429" height="20" rx="1.5" fill="#23324c"/>
+  <rect width="1024" height="1024" fill="#0a3a2a"/>
+  <g transform="translate(0 46)">
+  <path d="M173.7 723.1A360 360 0 1 1 850.3 723.1" fill="none" stroke="#236a50" stroke-width="92"/>
+  <path d="M173.7 723.1A360 360 0 0 1 798.8 382.3" fill="none" stroke="#ffdd1f" stroke-width="92"/>
+  <path d="M484.2 563.4L751.0 418.6L539.8 636.6Z" fill="#f7f5e9"/>
+  <circle cx="512" cy="600" r="74" fill="#f7f5e9"/>
+  <circle cx="512" cy="600" r="26" fill="#0a3a2a"/>
   </g>
 </svg>

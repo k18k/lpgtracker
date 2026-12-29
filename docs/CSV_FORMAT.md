@@ -2,7 +2,7 @@
 
 Jeden plik CSV zawiera całą bazę: ustawienia, tankowania LPG i zakupy benzyny.
 Wystarcza do pełnego odtworzenia aplikacji na innym telefonie. Da się go też czytać
-bez aplikacji: w arkuszu, edytorze tekstu albo przez asystenta AI.
+bez aplikacji: w arkuszu albo w edytorze tekstu.
 
 Ten sam format ma automatyczna kopia `lpgtracker-kopia.csv`, którą aplikacja zapisuje
 po każdej zmianie (wewnątrz aplikacji i, jeśli wskazano, w wybranym folderze telefonu).

@@ -2,20 +2,17 @@
 name = "zwrot-lpg"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.99"
 publish = false
 description = "Zwrot LPG: ile naprawdę oszczędza instalacja gazowa"
 
 [dependencies]
-uxide = "0.5.0"
+uxide = "0.7.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 jiff = "1.1.1"
 csv = "1.4"
-
-[dev-dependencies]
-# Runs the app's own SQL in tests. The app uses the system's SQLite.
-rusqlite = { version = "0.37", features = ["bundled"] }
+uxpdf = { version = "0.1.1", default-features = false }
 
 [profile.release]
 strip = true

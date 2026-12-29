@@ -292,11 +292,11 @@ fn lpg_form(existing: Option<LpgFill>) -> Vec<Node> {
                 View {
                     gap: 12,
                     appear: Appear::Fade,
-                    {toggle("Zatankowane do pełna", "Tylko pełne baki zamykają pomiar spalania.", full)}
+                    {toggle("Zatankowane do pełna", "Tylko pełne baki zamykają pomiar spalania.", Switch::new().value(full))}
                     {toggle(
                         "Pomiar od nowa",
-                        "Zaznacz, gdy pominąłeś wpis albo nie wyzerowałeś licznika. Odcinek kończący się tutaj nie będzie liczony.",
-                        restart,
+                        "Zaznacz, gdy brakuje wpisu albo licznik nie był wyzerowany. Odcinek kończący się tutaj nie będzie liczony.",
+                        Switch::new().value(restart),
                     )}
                     {number("Przebieg całkowity (opcjonalnie)", odometer, "km", "np. 184200").whole()}
                     {text_field("Notatka", remark, "np. trasa, stacja, zimno", true)}

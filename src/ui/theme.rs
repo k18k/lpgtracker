@@ -1,16 +1,17 @@
-//! "Totem" palette: the dashboard is a dark station price pylon standing on
-//! concrete (day) or asphalt (night). Colors carry meaning only:
-//! LPG = amber, petrol = teal, gain = green, loss = red.
+//! British racing green with racing yellow, like the car this app was made for. Colors
+//! carry meaning: LPG = yellow, petrol = blue, gain = green, loss = red.
 
 use uxide::prelude::*;
 
 pub const MUTED: Color = Color::SecondaryText;
-/// Amber dark enough to be read on a light surface.
+/// Names and marks of LPG on a plain surface: yellow could not be read on a light one.
 pub const LPG_INK: Color = Color::Accent;
 pub const GAIN: Color = Color::Success;
 pub const LOSS: Color = Color::Danger;
 pub const HAIRLINE: Color = Color::Separator;
 pub const SURFACE_ALT: Color = Color::Custom("surface-alt");
+/// What people write in, on a card and on the plain screen.
+pub const FIELD: Color = Color::Custom("field");
 pub const LPG: Color = Color::Custom("lpg");
 pub const ON_LPG: Color = Color::Custom("on-lpg");
 pub const LPG_SOFT: Color = Color::Custom("lpg-soft");
@@ -32,34 +33,35 @@ pub const CHART_LPG: Color = Color::Custom("chart-lpg");
 pub const CHART_PETROL: Color = Color::Custom("chart-petrol");
 
 /// Every color: its name, then its light and its dark value.
-const PALETTE: [(Color, u32, u32); 27] = [
-    (Color::Text, 0x0E1726, 0xEDF1F6),
-    (MUTED, 0x4D5A6C, 0x9CA9BB),
-    (Color::Background, 0xE4E8EE, 0x06090F),
-    (Color::Surface, 0xF7F8FA, 0x0E151F),
-    (LPG_INK, 0x7A5900, 0xF5B700),
-    (Color::OnAccent, 0xF7F8FA, 0x1A1300),
-    (GAIN, 0x1F7A3A, 0x4CC56B),
-    (LOSS, 0xC42B30, 0xFF6B6F),
-    (HAIRLINE, 0xC3CAD5, 0x25324A),
-    (SURFACE_ALT, 0xD9DEE6, 0x172131),
-    (LPG, 0xF5B700, 0xF5B700),
-    (ON_LPG, 0x1A1300, 0x1A1300),
-    (LPG_SOFT, 0xFCEBB8, 0x3A2D05),
-    (LOSS_SOFT, 0xF8D7D8, 0x3D1517),
-    (PETROL, 0x00809A, 0x3CB6CF),
-    (ON_PETROL, 0x04222A, 0x04222A),
-    (PYLON, 0x0E1726, 0x0F1A2B),
-    (PANEL, 0x16233A, 0x17253D),
-    (SEAM, 0x23324C, 0x26375A),
-    (ON_PYLON, 0xF4F6F8, 0xF4F6F8),
-    (ON_PYLON_MUTED, 0xA3B0C2, 0xA3B0C2),
-    (PETROL_ON_PYLON, 0x3CB6CF, 0x3CB6CF),
-    (GAIN_ON_PYLON, 0x4CC56B, 0x4CC56B),
-    (LOSS_ON_PYLON, 0xFF6B6F, 0xFF6B6F),
-    (CHART_LPG, 0xB07D00, 0xC08A00),
-    (CHART_PETROL, 0x00809A, 0x1D9BB5),
-    (Color::Warning, 0x7A5900, 0xF5B700),
+const PALETTE: [(Color, u32, u32); 28] = [
+    (Color::Text, 0x0C2119, 0xF1F4EC),
+    (MUTED, 0x52645B, 0x9DB3A8),
+    (Color::Background, 0xEBEFE8, 0x06120D),
+    (Color::Surface, 0xFBFCF9, 0x0D1E17),
+    (LPG_INK, 0x0B5F41, 0xFFDD1F),
+    (Color::OnAccent, 0xFBFCF9, 0x10261C),
+    (GAIN, 0x14793F, 0x5FD68B),
+    (LOSS, 0xC0322A, 0xFF7F70),
+    (HAIRLINE, 0xCBD5CC, 0x21382E),
+    (SURFACE_ALT, 0xDCE4DB, 0x182D24),
+    (FIELD, 0xE3EAE2, 0x152920),
+    (LPG, 0xFFDD1F, 0xFFDD1F),
+    (ON_LPG, 0x10261C, 0x10261C),
+    (LPG_SOFT, 0xFFF1A6, 0x38340D),
+    (LOSS_SOFT, 0xF9DAD6, 0x431B17),
+    (PETROL, 0x2B6CB0, 0x7DB5F0),
+    (ON_PETROL, 0x071B30, 0x071B30),
+    (PYLON, 0x0A3A2A, 0x0A2F22),
+    (PANEL, 0x0F4935, 0x0F3E2D),
+    (SEAM, 0x236A50, 0x1F5B45),
+    (ON_PYLON, 0xF7F5E9, 0xF7F5E9),
+    (ON_PYLON_MUTED, 0xACCABB, 0xACCABB),
+    (PETROL_ON_PYLON, 0x92C5FA, 0x92C5FA),
+    (GAIN_ON_PYLON, 0x86E5AA, 0x86E5AA),
+    (LOSS_ON_PYLON, 0xFF9C8F, 0xFF9C8F),
+    (CHART_LPG, 0xA88200, 0xD9BB1C),
+    (CHART_PETROL, 0x2B6CB0, 0x6FA8E6),
+    (Color::Warning, 0x7A5F00, 0xFFDD1F),
 ];
 
 pub fn apply() {

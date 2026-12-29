@@ -25,7 +25,7 @@ pub fn recovery(error: String) -> impl IntoView {
                 gap: 16,
                 {Style::Headline.say("Coś się zepsuło, ale dane są bezpieczne")}
                 {Style::Body.say(
-                    "Historia tankowań leży w zwykłej, nieszyfrowanej bazie SQLite, a po każdej zmianie aplikacja zapisuje też czytelną kopię CSV. Możesz je teraz wysłać do siebie (mail, dysk), otworzyć w arkuszu albo dać do odczytania asystentowi AI.",
+                    "Historia tankowań leży w zwykłej, nieszyfrowanej bazie SQLite, a po każdej zmianie aplikacja zapisuje też czytelną kopię CSV. Możesz je teraz wysłać do siebie (mail, dysk) albo otworzyć w arkuszu.",
                 )}
                 {action(Kind::Lpg, icons::SHARE, "Udostępnij kopię CSV", share(Stored::Backup))}
                 {action(Kind::Tonal, icons::SHARE, "Udostępnij plik bazy SQLite", share(Stored::Database))}

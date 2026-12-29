@@ -3,11 +3,11 @@
 
 use std::rc::Rc;
 
+use serde::Serialize;
 use uxide::prelude::*;
 
 use super::db;
-use super::files::back_up;
-
+use super::files::{back_up, remove_backup};
 use crate::domain::csv::ImportPlan;
 use crate::domain::forecast::{Basis, Forecast, build_forecast};
 use crate::domain::ledger::{Ledger, Totals, build_ledger, compute_totals};
@@ -80,7 +80,7 @@ pub struct Store {
     pub toast: Signal<Option<Toast>>,
     toasts: Signal<u32>,
     pub backup: Signal<BackupStatus>,
-    /// How many times an import, or its undo, replaced everything.
+    /// How many times an import, its undo or clearing replaced everything.
     pub imports: Signal<u32>,
 }
 
@@ -154,12 +154,12 @@ impl Store {
 
     // --- Changes --------------------------------------------------------
 
-    /// Saves `steps`, and once that worked shows `next` and runs `done`.
-    fn commit(&self, steps: Vec<Sql>, next: Dataset, done: impl FnOnce() + 'static) {
+    /// Saves `steps`, and once that worked shows what is in the database and runs `done`.
+    fn commit(&self, steps: Vec<Sql>, done: impl FnOnce() + 'static) {
         let store = *self;
-        db::write(steps, move |result| match result {
-            Ok(()) => {
-                store.snapshot.set(Snapshot::new(next, store.peek().revision + 1));
+        db::save(steps, move |result| match result {
+            Ok(data) => {
+                store.snapshot.set(Snapshot::new(data, store.peek().revision + 1));
                 store.plan_backup();
                 done();
             }
@@ -186,115 +186,110 @@ impl Store {
         });
     }
 
-    /// Replaces the entry with this id by `fill`, or removes it.
-    fn set_fill(&self, id: &str, fill: Option<LpgFill>, settings: Option<Settings>, done: impl FnOnce() + 'static) {
-        let mut next = self.peek().data.clone();
-        next.fills.retain(|f| f.id != id);
-        let mut steps = vec![fill.as_ref().map_or_else(|| db::delete_fill(id), db::put_fill)];
-        next.fills.extend(fill);
-        if let Some(settings) = settings {
-            steps.extend(db::put_settings(&settings));
-            next.settings = settings;
-        }
-        self.commit(steps, next, done);
-    }
-
-    fn set_petrol(
+    /// Makes `after` of the entry with this id in `table`, and offers to go back to
+    /// `before`. None is no entry.
+    fn set<T: Serialize + 'static>(
         &self,
+        table: &'static str,
         id: &str,
-        purchase: Option<PetrolPurchase>,
+        [before, after]: [Option<T>; 2],
         settings: Option<Settings>,
+        message: &'static str,
         done: impl FnOnce() + 'static,
     ) {
-        let mut next = self.peek().data.clone();
-        next.petrol.retain(|p| p.id != id);
-        let mut steps = vec![purchase.as_ref().map_or_else(|| db::delete_petrol(id), db::put_petrol)];
-        next.petrol.extend(purchase);
-        if let Some(settings) = settings {
-            steps.extend(db::put_settings(&settings));
-            next.settings = settings;
-        }
-        self.commit(steps, next, done);
+        let (store, id) = (*self, id.to_string());
+        let step = move |entry: &Option<T>| match entry {
+            Some(entry) => db::put(table, entry),
+            None => db::delete(table, &id),
+        };
+        let mut steps = vec![step(&after)];
+        steps.extend(settings.iter().flat_map(db::put_settings));
+        self.commit(steps, move || {
+            let undo = move || store.commit(vec![step(&before)], || {});
+            store.show(message.into(), false, Some(Rc::new(undo)));
+            done();
+        });
+    }
+
+    fn fill(&self, id: &str) -> Option<LpgFill> {
+        self.peek().ledger.fill(id).cloned()
+    }
+
+    fn purchase(&self, id: &str) -> Option<PetrolPurchase> {
+        self.peek().data.petrol.iter().find(|p| p.id == id).cloned()
     }
 
     /// Adds or changes a fill. The newest one also sets the prices suggested next time.
     pub fn save_fill(&self, fill: LpgFill, message: &'static str, done: impl FnOnce() + 'static) {
         let now = self.peek();
-        let before = now.data.fills.iter().find(|f| f.id == fill.id).cloned();
         let latest = now.data.fills.iter().all(|f| f.at <= fill.at);
         let settings = latest.then(|| Settings {
             last_lpg_price_milli: Some(fill.price_milli),
             last_petrol_price_milli: Some(fill.petrol_price_milli),
             ..now.data.settings.clone()
         });
-        let (store, id) = (*self, fill.id.clone());
-        self.set_fill(&id.clone(), Some(fill), settings, move || {
-            let undo = move || store.set_fill(&id, before.clone(), None, || {});
-            store.show(message.into(), false, Some(Rc::new(undo)));
-            done();
-        });
+        let id = fill.id.clone();
+        self.set(db::FILLS, &id, [self.fill(&id), Some(fill)], settings, message, done);
     }
 
     pub fn delete_fill(&self, id: &str, done: impl FnOnce() + 'static) {
-        let Some(removed) = self.peek().ledger.fill(id).cloned() else { return };
-        let (store, id) = (*self, id.to_string());
-        self.set_fill(&id.clone(), None, None, move || {
-            let undo = move || store.set_fill(&id, Some(removed.clone()), None, || {});
-            store.show("Usunięto tankowanie LPG".into(), false, Some(Rc::new(undo)));
-            done();
-        });
+        self.set(db::FILLS, id, [self.fill(id), None], None, "Usunięto tankowanie LPG", done);
     }
 
     pub fn save_petrol(&self, purchase: PetrolPurchase, message: &'static str, done: impl FnOnce() + 'static) {
         let now = self.peek();
-        let before = now.data.petrol.iter().find(|p| p.id == purchase.id).cloned();
         let latest = now.data.petrol.iter().all(|p| p.at <= purchase.at);
         let settings = purchase
             .price_milli
             .filter(|_| latest)
             .map(|price| Settings { last_petrol_price_milli: Some(price), ..now.data.settings.clone() });
-        let (store, id) = (*self, purchase.id.clone());
-        self.set_petrol(&id.clone(), Some(purchase), settings, move || {
-            let undo = move || store.set_petrol(&id, before.clone(), None, || {});
-            store.show(message.into(), false, Some(Rc::new(undo)));
-            done();
-        });
+        let id = purchase.id.clone();
+        self.set(db::PETROL, &id, [self.purchase(&id), Some(purchase)], settings, message, done);
     }
 
     pub fn delete_petrol(&self, id: &str, done: impl FnOnce() + 'static) {
-        let Some(removed) = self.peek().data.petrol.iter().find(|p| p.id == id).cloned() else { return };
-        let (store, id) = (*self, id.to_string());
-        self.set_petrol(&id.clone(), None, None, move || {
-            let undo = move || store.set_petrol(&id, Some(removed.clone()), None, || {});
-            store.show("Usunięto zakup benzyny".into(), false, Some(Rc::new(undo)));
-            done();
-        });
+        self.set(db::PETROL, id, [self.purchase(id), None], None, "Usunięto zakup benzyny", done);
     }
 
     pub fn update_settings(&self, change: impl FnOnce(&mut Settings), done: impl FnOnce() + 'static) {
-        let mut next = self.peek().data.clone();
-        change(&mut next.settings);
-        self.commit(db::put_settings(&next.settings), next, done);
+        let mut settings = self.peek().data.settings.clone();
+        change(&mut settings);
+        self.commit(db::put_settings(&settings), done);
     }
 
     /// Ends the introduction: the settings and, if the tank is full now, the first entry.
     pub fn finish_onboarding(&self, settings: Settings, start: Option<LpgFill>, done: impl FnOnce() + 'static) {
-        let mut next = self.peek().data.clone();
-        next.settings = Settings { onboarded: true, ..settings };
-        let mut steps = db::put_settings(&next.settings);
-        steps.extend(start.as_ref().map(db::put_fill));
-        next.fills.extend(start);
-        self.commit(steps, next, done);
+        let mut steps = db::put_settings(&Settings { onboarded: true, ..settings });
+        steps.extend(start.iter().map(|fill| db::put(db::FILLS, fill)));
+        self.commit(steps, done);
     }
 
     pub fn apply_import(&self, plan: ImportPlan, done: impl FnOnce() + 'static) {
         let (store, before) = (*self, self.peek());
-        self.commit(db::replace_all(&plan.result), plan.result, move || {
+        self.commit(db::replace_all(&plan.result), move || {
             let replaced = move || store.imports.update(|count| *count += 1);
-            let undo = move || store.commit(db::replace_all(&before.data), before.data.clone(), replaced);
+            let undo = move || store.commit(db::replace_all(&before.data), replaced);
             replaced();
             store.show("Zaimportowano dane".into(), false, Some(Rc::new(undo)));
             done();
+        });
+    }
+
+    /// Takes everything off this phone, for a new start. The copy in the folder of the
+    /// owner stays.
+    pub fn clear(&self) {
+        let store = *self;
+        db::save(db::clear(), move |result| match result {
+            Ok(data) => {
+                remove_backup();
+                batch(|| {
+                    // A backup that is still waiting is of data that is gone.
+                    store.snapshot.set(Snapshot::new(data, store.peek().revision + 1));
+                    store.backup.set(BackupStatus::default());
+                    store.dismiss_toast();
+                });
+            }
+            Err(error) => store.complain(format!("Nie usunięto danych: {error}")),
         });
     }
 }

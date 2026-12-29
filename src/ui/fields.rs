@@ -9,6 +9,24 @@ use crate::domain::format::{fmt_date, fmt_time};
 use crate::domain::time::{local, moment as moment_of};
 use crate::domain::validate::{Field, Issue};
 
+/// The platform's field in a box of the app, with a unit at its end. The box shows whether
+/// somebody writes in it.
+fn boxed(input: TextInput, unit: &str) -> Row {
+    let active = signal(false);
+    let input = input.bare(true).grow(1).on_focus(move || active.set(true)).on_blur(move || active.set(false));
+    let row = Row::new()
+        .padding_x(14)
+        .padding_y(12)
+        .gap(8)
+        .align(Align::Center)
+        .corner_radius(12)
+        .background(FIELD)
+        .border(1.5)
+        .border_color_with(move || if active.get() { LPG_INK } else { HAIRLINE })
+        .child(input);
+    if unit.is_empty() { row } else { row.child(Style::Label.say(unit).color(MUTED)) }
+}
+
 /// A field for a number, typed as text with a comma or a dot.
 pub struct NumberField {
     label: String,
@@ -64,23 +82,17 @@ impl NumberField {
 
     fn build(self) -> View {
         let keyboard = if self.whole { Keyboard::Number } else { Keyboard::Decimal };
+        let input = TextInput::new()
+            .label(self.label.as_str())
+            .value(self.value)
+            .placeholder(self.example)
+            .keyboard(keyboard)
+            .autofocus(self.autofocus);
         ux! {
             View {
-                gap: 4,
+                gap: 6,
                 {Style::Label.say(self.label.as_str()).color(MUTED)}
-                Row {
-                    gap: 8,
-                    align: Align::Center,
-                    TextInput {
-                        grow: 1,
-                        label: self.label,
-                        value: self.value,
-                        placeholder: self.example,
-                        keyboard: keyboard,
-                        autofocus: self.autofocus,
-                    }
-                    {Style::Label.say(self.unit).color(MUTED)}
-                }
+                {boxed(input, self.unit)}
             }
         }
     }
@@ -95,14 +107,13 @@ impl IntoView for NumberField {
     }
 }
 
+/// A field with its label above it.
+pub fn labeled(label: &str, input: TextInput) -> View {
+    View::new().gap(6).child(Style::Label.say(label).color(MUTED)).child(boxed(input.label(label), ""))
+}
+
 pub fn text_field(label: &str, value: Signal<String>, example: &str, multiline: bool) -> View {
-    ux! {
-        View {
-            gap: 4,
-            {Style::Label.say(label).color(MUTED)}
-            TextInput { value: value, placeholder: example, multiline: multiline, label: label }
-        }
-    }
+    labeled(label, TextInput::new().value(value).placeholder(example).multiline(multiline))
 }
 
 /// A date and, unless `date_only`, an hour; tapping one opens the system's picker.
@@ -110,12 +121,12 @@ pub fn moment(label: &str, at: Signal<i64>, date_only: bool) -> View {
     let part = move |path: &str, time: bool, show: fn(i64) -> String| {
         Row::new()
             .grow(1)
-            .padding(12)
+            .padding_x(14)
+            .padding_y(13)
             .gap(8)
             .align(Align::Center)
-            .corner_radius(8)
-            .border(1)
-            .background(Color::Surface)
+            .corner_radius(12)
+            .background(FIELD)
             .child(icon(path, 20, MUTED))
             .child(Style::Strong.text().text_with(move || show(at.get())).grow(1))
             .on_click(move || {
@@ -142,12 +153,13 @@ pub fn moment(label: &str, at: Signal<i64>, date_only: bool) -> View {
     View::new().gap(4).child(Style::Label.say(label).color(MUTED)).child(parts)
 }
 
-pub fn toggle(label: &str, sub: &str, value: Signal<bool>) -> Row {
+/// A row for `switch` that says what it is for.
+pub fn toggle(label: &str, sub: &str, switch: Switch) -> Row {
     let mut about = View::new().grow(1).gap(2).child(Style::Strong.say(label));
     if !sub.is_empty() {
         about = about.child(Style::Caption.say(sub).color(MUTED));
     }
-    Row::new().gap(12).align(Align::Center).child(about).child(Switch::new().value(value).label(label))
+    Row::new().gap(12).align(Align::Center).child(about).child(switch.label(label))
 }
 
 /// Two fields next to each other.

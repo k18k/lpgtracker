@@ -12,31 +12,19 @@ use crate::domain::types::Dataset;
 
 const BACKUP_NAME: &str = "lpgtracker-kopia.csv";
 
-/// The folders that belong to the app. What is in them is the owners' data, so they
-/// must not move.
-struct Places {
-    /// Where the first version of the app kept its files, and the backup is.
-    documents: PathBuf,
-    /// Where Uxide keeps its databases.
-    databases: PathBuf,
-}
-
-fn places() -> io::Result<Places> {
+/// The copy inside the app. It and the database are the owners' data, so they must not
+/// move. On iOS people can open this folder.
+fn backup_path() -> io::Result<PathBuf> {
+    // On iOS this is Library/Application Support, on Android it is files.
     let data = data_dir().ok_or(io::ErrorKind::NotFound)?;
-    // On iOS `data` is Library/Application Support, on Android it is files.
-    let documents = if cfg!(target_os = "ios") { data.join("../../Documents") } else { data.clone() };
-    let databases = if cfg!(target_os = "android") { data.join("../databases") } else { data };
-    Ok(Places { documents, databases })
+    let documents = if cfg!(target_os = "ios") { data.join("../../Documents") } else { data };
+    Ok(documents.join("backup").join(BACKUP_NAME))
 }
 
-/// The copy inside the app.
-fn backup_path(places: &Places) -> PathBuf {
-    places.documents.join("backup").join(BACKUP_NAME)
-}
-
-/// Where the first version of the app, made with Expo, kept the database.
-fn old_database(places: &Places) -> PathBuf {
-    places.documents.join("SQLite").join(DB_FILE)
+/// Where Uxide keeps the database.
+fn database_path() -> io::Result<PathBuf> {
+    let data = data_dir().ok_or(io::ErrorKind::NotFound)?;
+    Ok(if cfg!(target_os = "android") { data.join("../databases") } else { data }.join(DB_FILE))
 }
 
 /// Writes next to the old file first, so that a full disk never leaves half a file.
@@ -48,29 +36,14 @@ fn replace_file(path: &Path, content: &[u8]) -> io::Result<()> {
     fs::rename(next, path)
 }
 
-/// Copies the database of the first version to where Uxide looks for it. The old file
-/// stays as it was. A copy that was interrupted starts again the next time.
-fn take_over(places: &Places) -> io::Result<()> {
-    let (old, new) = (old_database(places), places.databases.join(DB_FILE));
-    if new.exists() || !old.exists() {
-        return Ok(());
-    }
-    // What SQLite has not finished writing is in a file next to the database. The
-    // database itself comes last: once it is there, all of it is.
-    for ending in ["db-journal", "db-wal"] {
-        let unfinished = old.with_extension(ending);
-        if unfinished.exists() {
-            replace_file(&new.with_extension(ending), &fs::read(unfinished)?)?;
-        }
-    }
-    replace_file(&new, &fs::read(old)?)
+/// Whether there is a backup, which means that somebody has saved something here.
+pub fn has_backup() -> bool {
+    backup_path().is_ok_and(|path| path.exists())
 }
 
-/// Has to be called before the database is opened. Says whether there is a backup,
-/// which means that this app has saved something before.
-pub fn prepare_database() -> Result<bool, String> {
-    let taken = places().and_then(|places| take_over(&places).map(|()| backup_path(&places).exists()));
-    taken.map_err(|error| format!("Nie można przenieść bazy: {error}"))
+/// Takes the copy inside the app away, together with the data it is of.
+pub fn remove_backup() {
+    let _ = backup_path().and_then(fs::remove_file);
 }
 
 /// A file inside the app that the owner can take out if the app breaks.
@@ -82,14 +55,13 @@ pub enum Stored {
 
 /// Hands the file to another app; false if there is none.
 pub fn share_stored(stored: Stored) -> io::Result<bool> {
-    let places = places()?;
-    let (paths, name, mime) = match stored {
-        Stored::Backup => (vec![backup_path(&places)], BACKUP_NAME, "text/csv"),
-        Stored::Database => {
-            (vec![places.databases.join(DB_FILE), old_database(&places)], DB_FILE, "application/vnd.sqlite3")
-        }
+    let (path, name, mime) = match stored {
+        Stored::Backup => (backup_path()?, BACKUP_NAME, "text/csv"),
+        Stored::Database => (database_path()?, DB_FILE, "application/vnd.sqlite3"),
     };
-    let Some(path) = paths.into_iter().find(|path| path.exists()) else { return Ok(false) };
+    if !path.exists() {
+        return Ok(false);
+    }
     share_file(name, mime, fs::read(path)?);
     Ok(true)
 }
@@ -104,7 +76,7 @@ fn export_name() -> String {
 pub fn back_up(data: &Dataset, done: impl FnOnce(Option<String>) + 'static) {
     let text = export_csv(data, now());
     // Best effort: the database itself is the primary store.
-    let _ = places().and_then(|places| replace_file(&backup_path(&places), text.as_bytes()));
+    let _ = backup_path().and_then(|path| replace_file(&path, text.as_bytes()));
     match &data.settings.backup_dir_uri {
         Some(folder) => {
             let folder = UserFolder::from_url(folder.as_str());

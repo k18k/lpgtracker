@@ -61,7 +61,7 @@ pub fn validate_lpg(d: &LpgDraft, settings: &Settings) -> Vec<Issue> {
     let mut issues = Vec::new();
     let measures = !d.is_first && !d.restart;
     if missing(d.volume_ml) {
-        issues.push(error(Field::Volume, "Podaj, ile litrów LPG zatankowałeś."));
+        issues.push(error(Field::Volume, "Podaj liczbę zatankowanych litrów LPG."));
     }
     if missing(d.cost_gr) {
         issues.push(error(Field::Cost, "Podaj cenę za litr albo kwotę tankowania."));

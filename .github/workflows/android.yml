@@ -2,7 +2,7 @@ name: Android APK
 
 # Every push to main runs the checks, builds a release APK signed with the
 # project's stable key and publishes it as a GitHub Release, ready to install
-# on the phone. Pull requests only run the checks.
+# on the phone. The bundle for Google Play is among the files of the run. Pull requests only run the checks.
 
 on:
   push:
@@ -56,40 +56,42 @@ jobs:
       - name: Set version from build number
         id: version
         run: |
-          VERSION="1.0.${{ github.run_number }}"
+          VERSION="3.0.${{ github.run_number }}"
           sed -i "s/^version = .*/version = \"$VERSION\"/; s/^build = .*/build = ${{ github.run_number }}/" uxide.toml
           grep -A6 '^\[app\]' uxide.toml
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Build release APK
-        run: uxide build android
-
-      - name: Sign with the project key
+      - name: Build and sign the APK and the bundle for Google Play
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          UXIDE_KEYSTORE: ${{ runner.temp }}/release.p12
+          UXIDE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          UXIDE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
           if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1; fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$UXIDE_KEYSTORE"' EXIT
+          echo "$KEYSTORE_BASE64" | base64 -d > "$UXIDE_KEYSTORE"
+          uxide build android
+          uxide build android --bundle
+          OUT=target/uxide/zwrot-lpg/android/app/build/outputs
+          NAME="$RUNNER_TEMP/zwrot-lpg-${{ steps.version.outputs.version }}"
+          cp "$OUT/apk/release/app-release.apk" "$NAME.apk"
+          cp "$OUT/bundle/release/app-release.aab" "$NAME.aab"
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          IN=target/uxide/zwrot-lpg/android/app/build/outputs/apk/release/app-release-unsigned.apk
-          OUT="$RUNNER_TEMP/zwrot-lpg-${{ steps.version.outputs.version }}.apk"
-          "$BT/zipalign" -c -P 16 4 "$IN" || { "$BT/zipalign" -f -P 16 4 "$IN" "$RUNNER_TEMP/aligned.apk"; IN="$RUNNER_TEMP/aligned.apk"; }
-          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.p12" --ks-type PKCS12 \
-            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
-            --ks-key-alias "$KEY_ALIAS" --out "$OUT" "$IN"
-          CERTS=$("$BT/apksigner" verify --print-certs "$OUT")
+          "$BT/zipalign" -c -P 16 4 "$NAME.apk"
+          CERTS=$("$BT/apksigner" verify --print-certs "$NAME.apk"; keytool -printcert -jarfile "$NAME.aab" | tr -d ':')
           echo "$CERTS"
-          echo "$CERTS" | grep -qi "SHA-256 digest: $EXPECTED_CERT_SHA256" || { echo "::error::APK signed with an unexpected key"; exit 1; }
-          rm -f "$RUNNER_TEMP/release.p12"
-          echo "APK=$OUT" >> "$GITHUB_ENV"
+          [ "$(echo "$CERTS" | grep -ci "$EXPECTED_CERT_SHA256")" -ge 2 ] || { echo "::error::Signed with an unexpected key"; exit 1; }
+          echo "APK=$NAME.apk" >> "$GITHUB_ENV"
+          echo "AAB=$NAME.aab" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
           name: zwrot-lpg-${{ steps.version.outputs.version }}
-          path: ${{ env.APK }}
+          path: |
+            ${{ env.APK }}
+            ${{ env.AAB }}
           retention-days: 90
 
       - name: Publish release
@@ -103,4 +105,4 @@ jobs:
             --notes "$(printf '%s\n\n%s\n%s' \
               "$(git log -1 --pretty=%s)" \
               "Instalacja: otwórz ten Release na telefonie, pobierz plik .apk i zainstaluj (zezwól przeglądarce na instalowanie aplikacji)." \
-              "Aktualizacja instaluje się na poprzednią wersję i zachowuje dane.")"
+              "Aktualizuje wersje 3.x i zachowuje dane. Wersja 1.x to osobna aplikacja: przenieś z niej historię eksportem i importem CSV.")"
