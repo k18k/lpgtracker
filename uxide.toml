@@ -44,10 +44,6 @@ size = 135
 [ios]
 team = "3D73RLN8PM"
 
-[ios.build_settings]
-# Only for iPhones: the App Store would ask for pictures of an iPad too.
-TARGETED_DEVICE_FAMILY = "1"
-
 [ios.info]
 # Uxide takes one text for all languages.
 NSFaceIDUsageDescription = "Unlocks the app if you turn on the lock. / Odblokowuje aplikację, jeśli włączysz blokadę."
