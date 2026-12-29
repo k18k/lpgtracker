@@ -37,10 +37,16 @@ Zrzuty pokazują przykładowe dane. Grafiki robi z surowych zrzutów `swift scri
 
 ## App Store
 
-1. Dołącz do [Apple Developer Program](https://developer.apple.com/programs/) i wpisz `team` w sekcji `[ios]`
-   w [uxide.toml](../../uxide.toml).
+1. Zaloguj się w Xcode (Settings → Accounts) na konto z [Apple Developer Program](https://developer.apple.com/programs/).
+   Jego `team` jest w [uxide.toml](../../uxide.toml).
 2. Zarejestruj identyfikator `pl.zwrotlpg.lpgtracker3` i utwórz aplikację w App Store Connect.
-3. `uxide build ios --archive`, potem `uxide submit ios` wysyła ją do TestFlight.
+3. Zbuduj i wyślij do TestFlight. Bez [store.xcconfig](../../scripts/store.xcconfig) aplikacja byłaby też na iPada:
+
+   ```bash
+   XCODE_XCCONFIG_FILE=$PWD/scripts/store.xcconfig uxide build ios --archive
+   uxide submit ios
+   ```
+
 4. W „Prywatność aplikacji” wybierz „Dane nie są zbierane”.
 5. Dodaj drugi język, angielski: teksty są w [opis.md](opis.md), zrzuty w [en](en), a polityka prywatności pod
    adresem `https://github.com/k18k/lpgtracker/blob/main/docs/PRIVACY.en.md`.

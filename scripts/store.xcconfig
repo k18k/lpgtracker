@@ -1,0 +1,9 @@
+// For `uxide build ios --archive`, see docs/sklep/README.md. Uxide 0.7.0 needs both:
+// https://github.com/k18k/uxide/issues/183 and https://github.com/k18k/uxide/issues/184
+
+// Its own "1,2" wins over the one in uxide.toml, and the app would be one for iPads too.
+TARGETED_DEVICE_FAMILY = 1
+
+// Signing the archive needs a registered iPhone. The file for the store is signed when it is
+// exported, and that needs none.
+CODE_SIGNING_ALLOWED = NO
