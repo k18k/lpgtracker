@@ -1,9 +1,9 @@
-//! What the phone can do and Uxide does not offer: ios/Device.swift and
-//! android/pl/zwrotlpg/app/Device.kt.
+//! What the phone can do and Uxide does not offer: ios/Device.swift,
+//! android/pl/zwrotlpg/app/Device.kt and windows/device.rs.
 
 use uxide::prelude::*;
 
-#[native_module(ios, android = "pl.zwrotlpg.app.Device")]
+#[native_module(ios, android = "pl.zwrotlpg.app.Device", windows)]
 pub trait Device {
     /// Whether the phone can tell its owner: by a face, a finger or its code.
     fn knows_owner() -> bool;

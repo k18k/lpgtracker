@@ -2,8 +2,8 @@
 //! is the native view `FigureView` (ios/Drawings.swift, android/pl/zwrotlpg/app).
 
 use serde_json::{Value, json};
-use uxide::Native;
 use uxide::prelude::*;
+use uxide::{Native, Node};
 
 use super::device::glide;
 use super::theme::{LPG, ON_PYLON, ON_PYLON_MUTED, PYLON, SEAM, SURFACE_ALT, Style, shades};
@@ -25,7 +25,25 @@ pub struct Figure {
     pub color: Color,
 }
 
-pub fn figure(size: f64, content: impl Fn() -> Figure + 'static) -> Native {
+pub fn figure(size: f64, content: impl Fn() -> Figure + 'static) -> Node {
+    // Windows has no rolling view: the number changes at once.
+    if cfg!(windows) {
+        let figure = memo(content);
+        let number = Style::Display.text().font_size(size).line_height((size * 1.1).round());
+        let unit = Style::FigureM.text().color(ON_PYLON_MUTED);
+        return Row::new()
+            .gap(8)
+            .align(Align::End)
+            .label(move || figure.get().label)
+            .child(number.color_with(move || figure.get().color).text(move || figure.get().text))
+            // Both stand on one line.
+            .child(
+                View::new()
+                    .padding_bottom((size * 0.12).round())
+                    .child(unit.text(move || figure.get().unit.to_string())),
+            )
+            .into_view();
+    }
     let data = move || {
         let figure = content();
         json!({
@@ -48,6 +66,7 @@ pub fn figure(size: f64, content: impl Fn() -> Figure + 'static) -> Native {
         .kotlin("pl.zwrotlpg.app.FigureView")
         .data_with(data)
         .height((size * 1.1).round())
+        .into_view()
 }
 
 /// Payback as the dial of a speedometer, with the needle at `share` of the way (from 0

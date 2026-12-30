@@ -1,5 +1,6 @@
 //! The app's files: exports, the automatic backup, and the place of the database.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
@@ -31,8 +32,11 @@ fn database_path() -> io::Result<PathBuf> {
 fn replace_file(path: &Path, content: &[u8]) -> io::Result<()> {
     fs::create_dir_all(path.parent().unwrap_or(path))?;
     let next = path.with_extension("new");
-    fs::write(&next, content)?;
-    fs::File::open(&next)?.sync_all()?;
+    // Windows lets only who writes a file ask for this.
+    let mut file = fs::File::create(&next)?;
+    file.write_all(content)?;
+    file.sync_all()?;
+    drop(file);
     fs::rename(next, path)
 }
 
