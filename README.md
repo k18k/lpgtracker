@@ -3,7 +3,7 @@
 Aplikacja, która liczy, ile naprawdę oszczędza instalacja LPG w samochodzie i kiedy się zwróci.
 Działa bez internetu i bez konta, a dane zostają w telefonie. Jest po polsku i po angielsku, zależnie od języka telefonu. Co i dlaczego: [PRODUCT.md](PRODUCT.md).
 
-Napisana w Ruście z [Uxide](https://github.com/k18k/uxide), z natywnymi widokami na iOS i Androidzie.
+Napisana w Ruście z [Uxide](https://github.com/k18k/uxide), z natywnymi widokami na iOS, Androidzie i Windows.
 
 ## Uruchomienie
 
@@ -11,7 +11,7 @@ Potrzebny jest [Rust](https://rustup.rs), a do tego Xcode (iOS) albo Android Stu
 Narzędzie `uxide` powinno mieć tę samą wersję co biblioteka w [Cargo.toml](Cargo.toml):
 
 ```bash
-cargo install --locked uxide-cli --version 0.7.0
+cargo install --locked uxide-cli --version 0.8.0
 rustup target add aarch64-apple-ios-sim aarch64-apple-ios
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 ```
@@ -21,6 +21,7 @@ rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-and
 | `cargo test` | Testy obliczeń i całych ekranów, bez telefonu |
 | `uxide run ios` | Uruchamia w symulatorze (`--device <nazwa>` wybiera który) |
 | `uxide run android` | Uruchamia w emulatorze albo na telefonie (`--device <numer z adb devices>` wybiera gdzie) |
+| `uxide run windows` | Uruchamia w oknie na Windows 11 (wystarczy Rust) |
 | `uxide build android --test-key` | Buduje wydaniowy APK do wypróbowania na telefonie |
 | `python3 scripts/licenses.py` | Odświeża listę licencji po zmianie zależności |
 

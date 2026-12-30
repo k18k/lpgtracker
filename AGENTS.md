@@ -2,7 +2,7 @@ This is a mobile app in Rust, made with [Uxide](https://github.com/k18k/uxide) f
 
 ## Uxide is new: do not guess its API
 
-It is not React, Leptos or Dioxus. Before writing UI code, read the skill for the version in `Cargo.toml`: https://raw.githubusercontent.com/k18k/uxide/v0.7.0/skills/uxide/SKILL.md. A component runs once; only properties that read a signal change later.
+It is not React, Leptos or Dioxus. Before writing UI code, read the skill for the version in `Cargo.toml`: https://raw.githubusercontent.com/k18k/uxide/v0.8.0/skills/uxide/SKILL.md. A component runs once; only properties that read a signal change later.
 
 ## Commands
 

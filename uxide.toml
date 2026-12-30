@@ -5,7 +5,7 @@ id = "pl.zwrotlpg.lpgtracker3"
 version = "3.0.0"
 build = 1
 icon = "assets/images/icon.png"
-platforms = ["ios", "android"]
+platforms = ["ios", "android", "windows"]
 scheme = "lpgtracker3"
 orientation = "portrait"
 # The texts are in texts/. Phones in other languages get the first one.
