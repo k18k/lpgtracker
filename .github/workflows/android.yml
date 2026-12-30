@@ -1,8 +1,10 @@
-name: Android APK
+name: Android and Windows
 
 # Every push to main runs the checks, builds a release APK signed with the
 # project's stable key and publishes it as a GitHub Release, ready to install
-# on the phone. The bundle for Google Play is among the files of the run. Pull requests only run the checks.
+# on the phone. The bundle for Google Play is among the files of the run. The
+# installer for Windows goes into the same release, with the same version. Pull requests
+# only run the checks and build the installer.
 
 on:
   push:
@@ -33,6 +35,44 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+
+  # Uxide makes the installer; its own checks install, update and remove an app with one.
+  windows:
+    needs: checks
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VERSION: 3.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      # The kind of Rust that needs nothing else, as the README says.
+      - run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          rustup default stable-x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+      # The command and the framework have to be of the same version.
+      - run: |
+          $version = (cargo tree --locked --depth 0 --package uxide --prefix none) -replace "^uxide v([^ ]+).*", '$1'
+          cargo install --locked uxide-cli --version $version
+      - name: Set version from build number
+        run: |
+          $text = (Get-Content uxide.toml -Raw) -replace "(?m)^version = .*?(\r?)$", "version = `"$env:VERSION`"`$1"
+          $text = $text -replace "(?m)^build = .*?(\r?)$", "build = ${{ github.run_number }}`$1"
+          [IO.File]::WriteAllText("$PWD/uxide.toml", $text)
+          Select-String "^(version|build) = " uxide.toml
+      - run: uxide build windows
+      - run: Move-Item target/uxide/zwrot-lpg/windows-release/*.msi "zwrot-lpg-$env:VERSION.msi"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zwrot-lpg-windows-${{ env.VERSION }}
+          path: zwrot-lpg-${{ env.VERSION }}.msi
+          if-no-files-found: error
+          retention-days: 90
 
   apk:
     needs: checks
@@ -106,3 +146,22 @@ jobs:
               "$(git log -1 --pretty=%s)" \
               "Instalacja: otwórz ten Release na telefonie, pobierz plik .apk i zainstaluj (zezwól przeglądarce na instalowanie aplikacji)." \
               "Aktualizuje wersje 3.x i zachowuje dane. Wersja 1.x to osobna aplikacja: przenieś z niej historię eksportem i importem CSV.")"
+
+  # A job of its own: if Windows fails, the phones still get their version.
+  windows-release:
+    needs: [apk, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: zwrot-lpg-windows-*
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v3.0.${{ github.run_number }}
+        run: |
+          gh release upload "$TAG" zwrot-lpg-*.msi
+          gh release view "$TAG" --json body --jq .body > notes.md
+          printf '\n%s\n' "Windows 11: pobierz plik .msi i otwórz go. Plik nie ma podpisu, więc Windows ostrzeże: wybierz „Więcej informacji”, a potem „Uruchom mimo to”. Odinstalujesz ją w Ustawieniach Windows, a dane zostaną." >> notes.md
+          gh release edit "$TAG" --notes-file notes.md

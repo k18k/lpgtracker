@@ -31,6 +31,12 @@ Copyright (c) 2015 Andrew Gallant
 jiff-core (Unlicense OR MIT)
 Copyright (c) 2015 Andrew Gallant
 
+jiff-tzdb (Unlicense OR MIT)
+Copyright (c) 2015 Andrew Gallant
+
+jiff-tzdb-platform (Unlicense OR MIT)
+Copyright (c) 2015 Andrew Gallant
+
 jni (MIT OR Apache-2.0)
 jni team
 
@@ -105,6 +111,39 @@ Copyright (c) 2026 The Uxide contributors
 
 uxpdf (MIT OR Apache-2.0)
 Copyright (c) 2026 The Uxide contributors
+
+windows-collections (MIT OR Apache-2.0)
+Copyright (c) Microsoft Corporation.
+
+windows-core (MIT OR Apache-2.0)
+Copyright (c) Microsoft Corporation.
+
+windows-future (MIT OR Apache-2.0)
+Copyright (c) Microsoft Corporation.
+
+windows-link (MIT OR Apache-2.0)
+Copyright (c) Microsoft Corporation.
+
+windows-link (MIT OR Apache-2.0)
+Copyright (c) Microsoft Corporation.
+
+windows-numerics (MIT OR Apache-2.0)
+Copyright (c) Microsoft Corporation.
+
+windows-reference (MIT OR Apache-2.0)
+Copyright (c) Microsoft Corporation.
+
+windows-result (MIT OR Apache-2.0)
+Copyright (c) Microsoft Corporation.
+
+windows-strings (MIT OR Apache-2.0)
+Copyright (c) Microsoft Corporation.
+
+windows-threading (MIT OR Apache-2.0)
+Copyright (c) Microsoft Corporation.
+
+windows-time (MIT OR Apache-2.0)
+Copyright (c) Microsoft Corporation.
 
 zmij (MIT)
 David Tolnay <dtolnay@gmail.com>

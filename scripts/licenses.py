@@ -5,21 +5,28 @@ Run it after the dependencies have changed: python3 scripts/licenses.py
 """
 
 import json
+import os
 import pathlib
 import subprocess
 
 ROOT = pathlib.Path(__file__).parent.parent
-TARGETS = ["aarch64-linux-android", "aarch64-apple-ios"]
+# Uxide takes what an app for Windows needs only with this flag.
+TARGETS = {
+    "aarch64-linux-android": "",
+    "aarch64-apple-ios": "",
+    "x86_64-pc-windows-gnu": "--cfg uxide_windows",
+}
 
 
-def cargo(*arguments):
-    return subprocess.run(["cargo", *arguments], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+def cargo(*arguments, flags=""):
+    environment = {**os.environ, "RUSTFLAGS": flags}
+    return subprocess.run(["cargo", *arguments], cwd=ROOT, env=environment, check=True, capture_output=True, text=True).stdout
 
 
 def copyrights(package):
     """The lines about the owners in the MIT license of a crate, or its authors."""
     folder = pathlib.Path(package["manifest_path"]).parent
-    for file in sorted(folder.glob("LICENSE*")):
+    for file in sorted(folder.glob("[Ll][Ii][Cc][Ee][Nn][Ss][Ee]*")):
         lines = [line.strip() for line in file.read_text(errors="replace").splitlines()]
         found = [line for line in lines if line.lower().startswith("copyright (c)") and "[" not in line]
         if found:
@@ -28,8 +35,8 @@ def copyrights(package):
 
 
 used = set()
-for target in TARGETS:
-    tree = cargo("tree", "--target", target, "-e", "normal,no-proc-macro", "--prefix", "none", "-f", "{p}")
+for target, flags in TARGETS.items():
+    tree = cargo("tree", "--target", target, "-e", "normal,no-proc-macro", "--prefix", "none", "-f", "{p}", flags=flags)
     used |= {tuple(line.split()[:2]) for line in tree.splitlines()}
 
 crates = []
