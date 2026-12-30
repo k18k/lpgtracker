@@ -11,7 +11,7 @@ Potrzebny jest [Rust](https://rustup.rs), a do tego Xcode (iOS) albo Android Stu
 Narzędzie `uxide` powinno mieć tę samą wersję co biblioteka w [Cargo.toml](Cargo.toml):
 
 ```bash
-cargo install --locked uxide-cli --version 0.8.0
+cargo install --locked uxide-cli --version 0.8.1
 rustup target add aarch64-apple-ios-sim aarch64-apple-ios
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 ```
@@ -44,7 +44,7 @@ Projekty Xcode i Gradle powstają same w `target/uxide/`; nie ma sensu ich edyto
 ## Wydania
 
 Każda zmiana na `main` buduje podpisany plik APK i instalator `.msi` na Windows 11, a potem publikuje je w GitHub Releases ([android.yml](.github/workflows/android.yml)).
-Instalator powstaje ze [scripts/windows](scripts/windows), nie wymaga uprawnień administratora i nie ma podpisu, więc Windows ostrzega przy pobranym pliku.
+Instalator robi `uxide build windows`. Nie wymaga uprawnień administratora i nie ma podpisu, więc Windows ostrzega przy pobranym pliku.
 Pakiet `.aab` dla Google Play jest w plikach tego samego przebiegu. Kroki w sklepach: [docs/sklep](docs/sklep/README.md).
 Nowa wersja instaluje się na poprzednią i zachowuje dane. Wersje 1.x mają inny identyfikator (`pl.zwrotlpg.app`),
 więc są osobną aplikacją: historię przenosi się z nich eksportem i importem CSV.

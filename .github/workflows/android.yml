@@ -4,7 +4,7 @@ name: Android and Windows
 # project's stable key and publishes it as a GitHub Release, ready to install
 # on the phone. The bundle for Google Play is among the files of the run. The
 # installer for Windows goes into the same release, with the same version. Pull requests
-# only run the checks and try the installer.
+# only run the checks and build the installer.
 
 on:
   push:
@@ -36,7 +36,7 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
 
-  # Builds the installer, installs the app with it, updates it and removes it again.
+  # Uxide makes the installer; its own checks install, update and remove an app with one.
   windows:
     needs: checks
     runs-on: windows-latest
@@ -66,10 +66,7 @@ jobs:
           [IO.File]::WriteAllText("$PWD/uxide.toml", $text)
           Select-String "^(version|build) = " uxide.toml
       - run: uxide build windows
-      - run: |
-          scripts/windows/build.ps1 -Version $env:VERSION -Out "zwrot-lpg-$env:VERSION.msi"
-          scripts/windows/build.ps1 -Version 3.0.0 -Out older.msi
-      - run: scripts/windows/test.ps1 -Old older.msi -New "zwrot-lpg-$env:VERSION.msi" -Version $env:VERSION
+      - run: Move-Item target/uxide/zwrot-lpg/windows-release/*.msi "zwrot-lpg-$env:VERSION.msi"
       - uses: actions/upload-artifact@v4
         with:
           name: zwrot-lpg-windows-${{ env.VERSION }}
